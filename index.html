@@ -10,115 +10,22 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <!-- SheetJS (Excel 讀寫與原生 .xlsx 匯出) -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <!-- Html5-QRCode (手機相機條碼掃描) -->
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
   <!-- Firebase 8.x SDK -->
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
-  <!-- QRCode.js (生成正正方形 QR Code 出貨標籤) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     body { -webkit-tap-highlight-color: transparent; }
 
-    /* 10x10 cm (100mm x 100mm) 出貨標籤與正方形 QR Code 嚴格比例設定 */
-    .label-sheet-10x10 {
-      width: 100mm;
-      height: 100mm;
-      box-sizing: border-box;
-      background: #ffffff;
-      color: #0f172a;
-      border: 1.5px solid #0f172a;
-      padding: 4.5mm 5mm;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
-      overflow: hidden;
-      position: relative;
-    }
-    .label-qr-square {
-      width: 26mm !important;
-      height: 26mm !important;
-      min-width: 26mm !important;
-      min-height: 26mm !important;
-      max-width: 26mm !important;
-      max-height: 26mm !important;
-      aspect-ratio: 1 / 1 !important;
-      padding: 1.8mm;
-      background: #ffffff;
-      border: 1px solid #cbd5e1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-sizing: border-box;
-    }
-    .label-qr-square canvas {
-      width: 100% !important;
-      height: 100% !important;
-      aspect-ratio: 1 / 1 !important;
-      object-fit: contain !important;
-      display: block !important;
-    }
-    /* 僅顯示高解析度 canvas，隱藏 qrcode.js 額外生成的 img 以避免重複或空白 */
-    .label-qr-square img {
-      display: none !important;
-    }
-    /* 手機版預覽自適應等比例縮放容器，避免左側裁切且不影響實際 10x10cm 列印 */
-    .label-preview-viewport {
-      width: 100%;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      overflow: hidden;
-    }
-    .label-preview-scaler {
-      transform-origin: top center;
-      flex-shrink: 0;
-    }
-
-    @media print {
-      @page {
-        size: 100mm 100mm;
-        margin: 0;
-      }
-      body.printing-labels > *:not(#labelPrintContainer) {
-        display: none !important;
-      }
-      body.printing-labels {
-        background: #ffffff !important;
-        margin: 0 !important;
-        padding: 0 !important;
-      }
-      body.printing-labels #labelPrintContainer {
-        display: block !important;
-        position: static !important;
-        width: 100mm !important;
-        margin: 0 !important;
-        padding: 0 !important;
-      }
-      .label-print-page {
-        width: 100mm !important;
-        height: 100mm !important;
-        page-break-after: always;
-        break-after: page;
-        margin: 0 !important;
-        box-shadow: none !important;
-      }
-      .label-print-page:last-child {
-        page-break-after: auto;
-        break-after: auto;
-      }
-    }
   </style>
 </head>
 <body id="appBody" class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col justify-between transition-colors duration-300">
 
   <div>
     <!-- 頂部導覽列 (隨角色切換背景色) -->
-    <header id="appHeader" class="bg-emerald-900 text-white sticky top-0 z-30 shadow-md transition-colors duration-300">
+    <header id="appHeader" class="bg-indigo-900 text-white sticky top-0 z-30 shadow-md transition-colors duration-300">
       <div class="max-w-4xl mx-auto px-3 sm:px-4 py-2.5 flex justify-between items-center gap-2">
         <div class="flex items-center space-x-2 shrink-0">
           <i class="fa-solid fa-boxes-packing text-amber-400 text-xl"></i>
@@ -129,7 +36,6 @@
           <!-- 角色視圖選單 (依操作人員權限自動鎖定或開放) -->
           <select id="roleSelect" onchange="handleRoleSwitch(this.value)" class="bg-black/30 text-white text-xs font-bold border border-white/30 rounded-lg px-2 py-1.5 focus:outline-none max-w-[130px] sm:max-w-none truncate">
             <option value="qc" class="text-slate-800 bg-white">權限：品管人員 (QC)</option>
-            <option value="warehouse" class="text-slate-800 bg-white">權限：倉管人員 (Warehouse)</option>
             <option value="buyer" class="text-slate-800 bg-white">權限：採購人員 (Purchasing)</option>
             <option value="admin" class="text-slate-800 bg-white">權限：管理員 (Admin)</option>
           </select>
@@ -148,10 +54,6 @@
                 <span>管理員專屬功能</span>
                 <i class="fa-solid fa-shield-halved"></i>
               </div>
-              <button type="button" onclick="closeAdminMenu(); openLabelStudioModal();" class="w-full px-3 py-2 text-left hover:bg-amber-50 flex items-center gap-2.5 font-bold text-amber-900 transition">
-                <span class="w-5 text-center text-amber-600"><i class="fa-solid fa-qrcode"></i></span>
-                <span>標籤列印 (10×10cm)</span>
-              </button>
               <button type="button" onclick="closeAdminMenu(); openImportModal();" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2.5 font-semibold text-slate-700 transition">
                 <span class="w-5 text-center text-indigo-600"><i class="fa-solid fa-file-import"></i></span>
                 <span>匯入庫存主檔</span>
@@ -197,7 +99,7 @@
           </select>
         </div>
         <div class="text-xs text-slate-500 flex items-center gap-2">
-          <span id="roleBadge" class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">倉管人員模式</span>
+          <span id="roleBadge" class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">品管人員模式</span>
           <span id="syncStatus" class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
           <span id="savedTimeNotice" class="font-semibold text-slate-700">連線中</span>
         </div>
@@ -211,16 +113,11 @@
 
       <!-- 搜尋與篩選工具列 -->
       <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 mb-3 space-y-2">
-        <!-- 第一排：搜尋框 + 掃碼 + 現場新增按鈕 -->
+        <!-- 第一排：搜尋框 + 現場新增按鈕 -->
         <div class="flex flex-wrap gap-2">
-          <div class="relative flex-1 min-w-[180px] flex gap-1.5">
-            <div class="relative flex-1">
-              <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
-              <input type="text" id="searchInput" oninput="handleFilterChange()" placeholder="搜尋產品編號、品名、類別、批號、地點或公司..." class="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-indigo-500 focus:outline-none">
-            </div>
-            <button type="button" onclick="openBarcodeScanner('search')" class="bg-slate-800 hover:bg-slate-700 text-white px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 shrink-0 transition" title="開啟手機鏡頭掃描條碼">
-              <i class="fa-solid fa-barcode"></i> 掃碼
-            </button>
+          <div class="relative flex-1 min-w-[180px]">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+            <input type="text" id="searchInput" oninput="handleFilterChange()" placeholder="搜尋產品編號、品名、類別、批號、地點或公司..." class="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-indigo-500 focus:outline-none">
           </div>
           <button type="button" id="addOnSiteItemBtn" onclick="openAddItemModal()" class="bg-teal-600 hover:bg-teal-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 shrink-0 shadow-sm transition">
             <i class="fa-solid fa-plus"></i> 新增現場品項
@@ -312,27 +209,6 @@
     Copyright © 2026–2026 WIC. All rights reserved.
   </footer>
 
-  <!-- 相機雙模條碼掃描 Modal (同時支援 1D Barcode 與 2D QR Code) -->
-  <div id="barcodeScannerModal" class="fixed inset-0 bg-black/75 z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-white rounded-xl max-w-md w-full p-4 shadow-2xl">
-      <div class="flex justify-between items-center border-b pb-2 mb-3">
-        <h3 class="font-bold text-slate-800 text-base flex items-center gap-1.5">
-          <i class="fa-solid fa-qrcode text-indigo-600"></i>
-          <span>雙模掃碼 (1D 條碼 / 2D QR Code)</span>
-        </h3>
-        <button onclick="closeBarcodeScanner()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
-      </div>
-      <div class="bg-indigo-50 border border-indigo-200 rounded-lg px-2.5 py-1.5 mb-2.5 text-[11px] text-indigo-900 flex items-center justify-between">
-        <span><i class="fa-solid fa-wand-magic-sparkles mr-1 text-indigo-600"></i>自動辨識：一維條碼（料號）或二維 QR Code（料號|批號|效期）</span>
-      </div>
-      <div id="qrReader" class="w-full rounded-lg overflow-hidden bg-slate-900 min-h-[250px]"></div>
-      <p id="scannerStatusText" class="text-xs text-slate-600 text-center mt-2.5 font-medium">請將一維條碼或正方形 QR Code 對準鏡頭框內...</p>
-      <div class="flex justify-end mt-3 pt-2 border-t">
-        <button onclick="closeBarcodeScanner()" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-slate-200 text-slate-700 hover:bg-slate-300">關閉鏡頭</button>
-      </div>
-    </div>
-  </div>
-
   <!-- 現場新增盤點品項 Modal -->
   <div id="addItemModal" class="fixed inset-0 bg-black/50 z-40 hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-xl max-w-md w-full p-4 shadow-xl max-h-[92vh] overflow-y-auto">
@@ -342,22 +218,14 @@
       </div>
 
       <div class="space-y-2.5 text-xs">
-        <div class="bg-teal-50 border border-teal-200 rounded-lg p-2 text-[11px] text-teal-800 flex items-center justify-between gap-2">
-          <span><i class="fa-solid fa-circle-info mr-1"></i> 現場補登品項的「帳面數量」將自動設為 <strong>0</strong>。</span>
-          <button type="button" onclick="openBarcodeScanner('addFullQr')" class="bg-slate-800 hover:bg-slate-700 text-white px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 flex items-center gap-1 transition">
-            <i class="fa-solid fa-qrcode"></i> 掃碼自動帶入
-          </button>
+        <div class="bg-teal-50 border border-teal-200 rounded-lg p-2 text-[11px] text-teal-800">
+          <span><i class="fa-solid fa-circle-info mr-1"></i> 現場補登品項的「帳面數量」與完整貨／散貨數量將自動設為 <strong>0</strong>。</span>
         </div>
 
         <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="block font-bold text-slate-700 mb-1">產品編號：</label>
-            <div class="flex gap-1">
-              <input type="text" id="newItemSku" placeholder="如 0099008" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-mono focus:ring-1 focus:ring-teal-500 focus:outline-none">
-              <button type="button" onclick="openBarcodeScanner('addSku')" class="bg-slate-700 text-white px-2 rounded-lg shrink-0" title="掃描產品編號">
-                <i class="fa-solid fa-barcode"></i>
-              </button>
-            </div>
+            <input type="text" id="newItemSku" placeholder="如 0099008" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-mono focus:ring-1 focus:ring-teal-500 focus:outline-none">
           </div>
           <div>
             <label class="block font-bold text-slate-700 mb-1">產品品名 <span class="text-rose-600">*</span>：</label>
@@ -393,26 +261,16 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">完整貨儲存地點：</label>
-            <input type="text" id="newItemLocation" list="locationDatalist" placeholder="選擇或輸入儲位..." class="w-full border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-1 focus:ring-teal-500 focus:outline-none">
-            <datalist id="locationDatalist"></datalist>
-          </div>
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">完整貨數量：</label>
-            <input type="number" step="any" id="newItemIntactQty" value="0" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-bold focus:ring-1 focus:ring-teal-500 focus:outline-none">
-          </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">完整貨儲存地點：</label>
+          <input type="text" id="newItemLocation" list="locationDatalist" placeholder="選擇或輸入儲位..." class="w-full border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-1 focus:ring-teal-500 focus:outline-none">
+          <datalist id="locationDatalist"></datalist>
         </div>
 
-        <div class="grid grid-cols-3 gap-2">
+        <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="block font-bold text-teal-700 mb-1">散貨儲存地點：</label>
             <input type="text" id="newItemLooseLocation" list="locationDatalist" placeholder="選填..." class="w-full border border-teal-300 rounded-lg px-2 py-1.5 focus:ring-1 focus:ring-teal-500 focus:outline-none">
-          </div>
-          <div>
-            <label class="block font-bold text-teal-700 mb-1">散貨數量：</label>
-            <input type="number" step="any" id="newItemLooseQty" value="0" class="w-full border border-teal-300 rounded-lg px-2 py-1.5 font-bold focus:ring-1 focus:ring-teal-500 focus:outline-none">
           </div>
           <div>
             <label class="block font-bold text-slate-700 mb-1">計量單位：</label>
@@ -449,7 +307,7 @@
       <div class="space-y-3 text-xs">
         <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5 flex items-center justify-between">
           <span class="text-slate-600 font-semibold">目前匯出權限格式：</span>
-          <span id="exportRoleFormatBadge" class="px-2.5 py-0.5 rounded-full font-bold bg-indigo-100 text-indigo-800">倉管人員專屬報表</span>
+          <span id="exportRoleFormatBadge" class="px-2.5 py-0.5 rounded-full font-bold bg-indigo-100 text-indigo-800">品管人員專屬報表</span>
         </div>
 
         <div class="grid grid-cols-2 gap-2.5">
@@ -513,7 +371,6 @@
           </div>
           <select id="logRoleFilter" onchange="renderAuditLogModalList()" class="bg-white border border-slate-300 text-xs rounded-lg px-2.5 py-1.5 font-medium text-slate-700 focus:outline-none">
             <option value="all">全部部門角色</option>
-            <option value="warehouse">倉管人員 (Warehouse)</option>
             <option value="qc">品管人員 (QC)</option>
             <option value="buyer">採購人員 (Purchasing)</option>
             <option value="admin">管理員 (Admin)</option>
@@ -554,14 +411,13 @@
       <div class="flex gap-2 mb-2">
         <input type="text" id="newPersonInput" placeholder="輸入人員姓名..." class="flex-1 border rounded-lg px-2.5 py-1.5 text-xs focus:ring-1 focus:ring-indigo-500">
         <select id="newPersonRole" class="border rounded-lg px-2 py-1.5 text-xs bg-slate-50 font-bold">
-          <option value="warehouse">倉管 (Warehouse)</option>
           <option value="qc">品管 (QC)</option>
           <option value="buyer">採購 (Purchasing)</option>
           <option value="admin">管理員 (Admin)</option>
         </select>
         <button onclick="addPersonnel()" class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-indigo-700 shrink-0">新增</button>
       </div>
-      <p class="text-[11px] text-slate-500 mb-2"><i class="fa-solid fa-arrows-up-down mr-1 text-indigo-600"></i>點擊右側上下箭頭可調整選單排序（新裝置首次進入將預設首位倉管人員）</p>
+      <p class="text-[11px] text-slate-500 mb-2"><i class="fa-solid fa-arrows-up-down mr-1 text-indigo-600"></i>點擊右側上下箭頭可調整選單排序（新裝置首次進入將預設首位品管人員）</p>
       <div id="personnelList" class="max-h-48 overflow-y-auto divide-y divide-slate-200/70 border rounded-lg p-2 bg-slate-50"></div>
 
       <!-- 系統通行密碼設定區塊 -->
@@ -569,14 +425,15 @@
         <div class="font-bold text-slate-800 flex items-center gap-1.5">
           <i class="fa-solid fa-key text-amber-600"></i> 部門通行密碼設定
         </div>
+        <p class="text-[10px] text-slate-500">密碼只存放於 Firebase <span class="font-mono">system_settings/passwords</span>，本原始碼不含預設密碼。首次使用請先於 Firebase 控制台建立此路徑。</p>
         <div class="grid grid-cols-2 gap-2.5">
           <div>
             <label class="block text-[11px] font-bold text-amber-800 mb-1">採購人員通行密碼：</label>
-            <input type="text" id="settingBuyerPin" placeholder="預設 1234" class="w-full border border-amber-300 bg-amber-50/40 rounded-lg px-2.5 py-1.5 font-mono font-bold text-slate-800 focus:ring-1 focus:ring-amber-500 focus:outline-none">
+            <input type="text" id="settingBuyerPin" placeholder="由 Firebase 設定" class="w-full border border-amber-300 bg-amber-50/40 rounded-lg px-2.5 py-1.5 font-mono font-bold text-slate-800 focus:ring-1 focus:ring-amber-500 focus:outline-none">
           </div>
           <div>
             <label class="block text-[11px] font-bold text-purple-800 mb-1">管理員通行密碼：</label>
-            <input type="text" id="settingAdminPin" placeholder="預設 8888" class="w-full border border-purple-300 bg-purple-50/40 rounded-lg px-2.5 py-1.5 font-mono font-bold text-slate-800 focus:ring-1 focus:ring-purple-500 focus:outline-none">
+            <input type="text" id="settingAdminPin" placeholder="由 Firebase 設定" class="w-full border border-purple-300 bg-purple-50/40 rounded-lg px-2.5 py-1.5 font-mono font-bold text-slate-800 focus:ring-1 focus:ring-purple-500 focus:outline-none">
           </div>
         </div>
         <div class="flex justify-end">
@@ -692,7 +549,7 @@
     // 即期品預警天數門檻
     const EXPIRING_SOON_DAYS = 90;
 
-    // 倉管標準儲存地點清單
+    // 標準儲存地點清單
     const STORAGE_LOCATIONS = [
       "1F成品區",
       "1F冷倉",
@@ -741,14 +598,12 @@
 
     const ROLE_LABEL_MAP = {
       qc: '品管',
-      warehouse: '倉管',
       buyer: '採購',
       admin: '管理員'
     };
 
     const ROLE_BADGE_MAP = {
       qc: 'bg-indigo-100 text-indigo-800',
-      warehouse: 'bg-emerald-100 text-emerald-800',
       buyer: 'bg-amber-100 text-amber-800',
       admin: 'bg-purple-100 text-purple-800'
     };
@@ -765,17 +620,17 @@
     let currentPage = 1;
     let pageSize = 5; // 預設每頁 5 筆
     let personnelList = [
-      { name: "李倉管", role: "warehouse" },
       { name: "張品管", role: "qc" },
       { name: "王採購", role: "buyer" },
       { name: "系統管理員", role: "admin" }
     ];
+    // 安全版：原始碼不含任何通行密碼，僅由 Firebase system_settings/passwords 提供
     let systemPasswords = {
-      buyer: "1234",
-      admin: "8888"
+      buyer: "",
+      admin: ""
     };
-    let selectedAuditor = "李倉管";
-    let currentRole = "warehouse";
+    let selectedAuditor = "張品管";
+    let currentRole = "qc";
     let isAdminVerified = false;
     let isBuyerVerified = false;
     let isGlobalLocked = false;
@@ -791,9 +646,6 @@
     let hasDeferredRender = false;
     let blurRenderTimer = null;
 
-    // 條碼掃描器實例與目標模式
-    let html5QrScanner = null;
-    let currentScanTarget = 'search'; // 'search' | 'addSku'
 
     function escapeHtml(str) {
       if (str === undefined || str === null) return '';
@@ -811,7 +663,7 @@
         timestamp: Date.now(),
         timeStr: new Date().toLocaleString('zh-TW'),
         operator: selectedAuditor || '未知人員',
-        role: currentRole || 'warehouse',
+        role: currentRole || 'qc',
         itemId: item && item.id ? item.id : 'SYSTEM',
         sku: item && item.sku ? item.sku : '系統操作',
         itemName: item && item.name ? item.name : '系統設定 / 批次作業',
@@ -917,7 +769,7 @@
       return 0;
     }
 
-    function getWarehouseTotalQty(item) {
+    function getCountedTotalQty(item) {
       return round4(getIntactQty(item) + getLooseQty(item));
     }
 
@@ -929,7 +781,7 @@
       if (hasOfficialOverride(item)) {
         return round4(item.officialActualQty);
       }
-      return getWarehouseTotalQty(item);
+      return getCountedTotalQty(item);
     }
 
     function calcDiscrepancy(finalActualQty, systemQty) {
@@ -1077,8 +929,8 @@
       `;
     }
 
-    function getDefaultWarehousePerson() {
-      return personnelList.find(p => p.role === 'warehouse') ||
+    function getDefaultPerson() {
+      return personnelList.find(p => p.role === 'qc') ||
              personnelList.find(p => p.role !== 'admin' && p.role !== 'buyer') ||
              personnelList[0];
     }
@@ -1145,8 +997,8 @@
         const val = snapshot.val();
         if (val && typeof val === 'object') {
           systemPasswords = {
-            buyer: val.buyer ? String(val.buyer) : "1234",
-            admin: val.admin ? String(val.admin) : "8888"
+            buyer: val && val.buyer ? String(val.buyer) : "",
+            admin: val && val.admin ? String(val.admin) : ""
           };
         }
       });
@@ -1181,7 +1033,9 @@
       db.ref('personnel_list').on('value', (snapshot) => {
         const data = snapshot.val();
         if (data && Array.isArray(data)) {
-          personnelList = data.map(item => typeof item === 'string' ? { name: item, role: 'warehouse' } : item);
+          personnelList = data
+            .map(item => typeof item === 'string' ? { name: item, role: 'qc' } : item)
+            .filter(p => p.role !== 'warehouse'); // 舊雲端倉管人員不顯示於此版本（不寫回雲端）
           syncRoleWithOperator(true);
           renderAuditorOptions();
           if (!isEditingCardInput) renderItemList();
@@ -1197,7 +1051,7 @@
       if (storedA) {
         selectedAuditor = storedA;
       } else {
-        const defaultPerson = getDefaultWarehousePerson();
+        const defaultPerson = getDefaultPerson();
         if (defaultPerson) {
           selectedAuditor = defaultPerson.name;
           currentRole = defaultPerson.role;
@@ -1210,7 +1064,7 @@
       let person = storedA ? personnelList.find(p => p.name === storedA) : null;
 
       if (!person) {
-        person = getDefaultWarehousePerson();
+        person = getDefaultPerson();
         if (person) {
           selectedAuditor = person.name;
           currentRole = person.role;
@@ -1219,12 +1073,12 @@
         selectedAuditor = person.name;
         const needsPin = (person.role === 'admin' && !isAdminVerified) || (person.role === 'buyer' && !isBuyerVerified);
         if (needsPin) {
-          const fallbackPerson = getDefaultWarehousePerson();
+          const fallbackPerson = getDefaultPerson();
           if (isInitial && fallbackPerson) {
             selectedAuditor = fallbackPerson.name;
             currentRole = fallbackPerson.role;
           } else {
-            currentRole = 'warehouse';
+            currentRole = 'qc';
           }
         } else if (person.role !== 'admin' && person.role !== 'buyer') {
           isAdminVerified = false;
@@ -1241,8 +1095,13 @@
 
       if (targetPerson.role === 'admin') {
         if (!isAdminVerified) {
+          if (!systemPasswords.admin) {
+            alert('管理員密碼尚未設定，請先於 Firebase 控制台設定 system_settings/passwords/admin。');
+            document.getElementById('auditorSelect').value = selectedAuditor;
+            return;
+          }
           const pin = prompt(`【管理員身份驗證】切換至「${targetPerson.name}」需輸入管理員通行密碼：`, "");
-          if (pin === systemPasswords.admin) {
+          if (pin !== null && pin !== '' && pin === systemPasswords.admin) {
             isAdminVerified = true;
             isBuyerVerified = false;
             selectedAuditor = targetPerson.name;
@@ -1261,8 +1120,13 @@
         }
       } else if (targetPerson.role === 'buyer') {
         if (!isBuyerVerified) {
+          if (!systemPasswords.buyer) {
+            alert('採購密碼尚未設定，請先於 Firebase 控制台設定 system_settings/passwords/buyer。');
+            document.getElementById('auditorSelect').value = selectedAuditor;
+            return;
+          }
           const pin = prompt(`【採購身份驗證】切換至「${targetPerson.name}」需輸入採購人員密碼：`, "");
-          if (pin === systemPasswords.buyer) {
+          if (pin !== null && pin !== '' && pin === systemPasswords.buyer) {
             isBuyerVerified = true;
             isAdminVerified = false;
             selectedAuditor = targetPerson.name;
@@ -1315,21 +1179,15 @@
 
       let options = [{ value: 'all', label: '全部狀態' }];
 
-      if (currentRole === 'warehouse') {
-        options.push({ value: 'pending_warehouse', label: '待初盤' });
-        options.push({ value: 'completed_warehouse', label: '已初盤' });
-      } else if (currentRole === 'buyer') {
         options.push({ value: 'unlocked_buyer', label: '待鎖定' });
         options.push({ value: 'locked_buyer', label: '已盤點(已鎖定)' });
         options.push({ value: 'discrepancy', label: '有盤差' });
-      } else if (currentRole === 'qc') {
+      if (currentRole === 'qc') {
         options.push({ value: 'pending_qc', label: '待檢查' });
         options.push({ value: 'completed_qc', label: '已檢查' });
         options.push({ value: 'normal_qc', label: '正常' });
         options.push({ value: 'abnormal', label: '品質異常' });
       } else if (currentRole === 'admin') {
-        options.push({ value: 'pending_warehouse', label: '待初盤' });
-        options.push({ value: 'completed_warehouse', label: '已初盤' });
         options.push({ value: 'pending_qc', label: '待檢查' });
         options.push({ value: 'completed_qc', label: '已檢查' });
         options.push({ value: 'normal_qc', label: '正常' });
@@ -1356,7 +1214,7 @@
     function updateAddOnSiteBtnVisibility() {
       const btn = document.getElementById('addOnSiteItemBtn');
       if (!btn) return;
-      const canAdd = !isGlobalLocked && (currentRole === 'warehouse' || currentRole === 'buyer' || currentRole === 'admin');
+      const canAdd = !isGlobalLocked && (currentRole === 'buyer' || currentRole === 'admin');
       btn.classList.toggle('hidden', !canAdd);
     }
 
@@ -1395,11 +1253,6 @@
           body.classList.add('bg-slate-100');
           roleBadge.innerText = '品管人員模式';
           roleBadge.className = 'bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full font-bold';
-        } else if (currentRole === 'warehouse') {
-          header.classList.add('bg-emerald-900');
-          body.classList.add('bg-emerald-50/50');
-          roleBadge.innerText = '倉管人員模式';
-          roleBadge.className = 'bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold';
         } else if (currentRole === 'buyer') {
           header.classList.add('bg-amber-900');
           body.classList.add('bg-amber-50/40');
@@ -1461,10 +1314,10 @@
 
     function renderAuditorOptions() {
       const select = document.getElementById('auditorSelect');
-      const roleMap = { qc: '品管', warehouse: '倉管', buyer: '採購', admin: '管理員' };
+      const roleMap = { qc: '品管', buyer: '採購', admin: '管理員' };
       select.innerHTML = personnelList.map(p => {
         const name = typeof p === 'object' ? p.name : p;
-        const role = typeof p === 'object' ? p.role : 'warehouse';
+        const role = typeof p === 'object' ? p.role : 'qc';
         return `<option value="${escapeHtml(name)}" ${name === selectedAuditor ? 'selected' : ''}>${escapeHtml(name)} (${roleMap[role] || '人員'})</option>`;
       }).join('');
     }
@@ -1472,8 +1325,8 @@
     function openPersonnelModal() {
       if (currentRole !== 'admin') { alert('只有管理員可以管理人員名單與密碼'); return; }
       renderPersonnelList();
-      document.getElementById('settingBuyerPin').value = systemPasswords.buyer || '1234';
-      document.getElementById('settingAdminPin').value = systemPasswords.admin || '8888';
+      document.getElementById('settingBuyerPin').value = systemPasswords.buyer || '';
+      document.getElementById('settingAdminPin').value = systemPasswords.admin || '';
       document.getElementById('personnelModal').classList.remove('hidden');
     }
     function closePersonnelModal() {
@@ -1499,10 +1352,9 @@
     }
     function renderPersonnelList() {
       const listEl = document.getElementById('personnelList');
-      const roleNames = { qc: '品管 (QC)', warehouse: '倉管 (Warehouse)', buyer: '採購 (Buyer)', admin: '管理員 (Admin)' };
+      const roleNames = { qc: '品管 (QC)', buyer: '採購 (Buyer)', admin: '管理員 (Admin)' };
       const roleColors = { 
         qc: 'bg-indigo-100 text-indigo-800', 
-        warehouse: 'bg-emerald-100 text-emerald-800', 
         buyer: 'bg-amber-100 text-amber-800', 
         admin: 'bg-purple-100 text-purple-800' 
       };
@@ -1944,9 +1796,7 @@
         const hasDiscrepancy = (diff !== 0);
         const expInfo = getExpirationInfo(item.expDate);
         
-        if (filter === 'pending_warehouse') matchesStatus = !item.warehouseCompleted;
-        else if (filter === 'completed_warehouse') matchesStatus = !!item.warehouseCompleted;
-        else if (filter === 'pending_qc') matchesStatus = !item.audited;
+        if (filter === 'pending_qc') matchesStatus = !item.audited;
         else if (filter === 'completed_qc') matchesStatus = !!item.audited;
         else if (filter === 'normal_qc') matchesStatus = !!item.audited && item.condition === 'normal';
         else if (filter === 'abnormal') matchesStatus = !!item.audited && item.condition === 'abnormal';
@@ -2021,7 +1871,6 @@
       document.getElementById('selectAllCheckbox').checked = allPageSelected;
 
       listEl.innerHTML = currentPageItems.map(item => {
-        const isWarehouseDone = !!item.warehouseCompleted;
         const isAudited = !!item.audited;
         const isAbnormal = isAudited && item.condition === 'abnormal';
         const isChecked = selectedItemIds.has(item.id);
@@ -2034,7 +1883,7 @@
 
         const intactQty = getIntactQty(item);
         const looseQty = getLooseQty(item);
-        const warehouseTotal = getWarehouseTotalQty(item);
+        const countedTotal = getCountedTotalQty(item);
         const finalActual = getFinalActualQty(item);
         const isOfficialAdjusted = hasOfficialOverride(item);
         const diff = calcDiscrepancy(finalActual, item.systemQty);
@@ -2045,8 +1894,8 @@
         const cardOuterBorder = isAbnormal ? 'border-rose-300' : hasDiscrepancy ? 'border-amber-300' : 'border-slate-200';
         const cardBgClass = isAbnormal ? 'bg-rose-50/40' : companyTheme.cardBg;
 
-        const canEditWarehouse = (currentRole === 'warehouse' || currentRole === 'admin') && !isGlobalLocked && !item.lockedByBuyer;
-        const canEditBuyer = (currentRole === 'buyer' || currentRole === 'admin') && !isGlobalLocked && !item.lockedByBuyer;
+        const canEditCount = (currentRole === 'buyer' || currentRole === 'admin') && !isGlobalLocked && !item.lockedByBuyer;
+        const canEditBuyer = canEditCount;
         const isQcLocked = isGlobalLocked;
         const isBuyerLockToggleDisabled = isGlobalLocked;
 
@@ -2093,9 +1942,6 @@
 
                 <!-- 右側狀態標籤與展開按鈕 -->
                 <div class="flex items-center gap-1 shrink-0">
-                  <span class="px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${isWarehouseDone ? 'bg-teal-100 text-teal-800' : 'bg-white/80 border border-slate-200 text-slate-500'}">
-                    ${isWarehouseDone ? '<i class="fa-solid fa-check mr-0.5"></i>已初盤' : '待初盤'}
-                  </span>
 
                   ${isAudited 
                     ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${isAbnormal ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
@@ -2134,9 +1980,6 @@
 
                   ${currentRole === 'admin' ? `
                     <div class="flex items-center gap-1 shrink-0">
-                      <button onclick="openLabelStudioWithItem('${item.id}')" class="text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-2 py-0.5 rounded text-xs font-semibold" title="列印 10×10cm QR 標籤 (管理員專用)">
-                        <i class="fa-solid fa-qrcode mr-1"></i>QR標籤
-                      </button>
                       <button onclick="deleteSingleItem('${item.id}')" class="text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2 py-0.5 rounded text-xs font-semibold" title="刪除品項">
                         <i class="fa-solid fa-trash-can mr-1"></i>刪除
                       </button>
@@ -2144,27 +1987,27 @@
                   ` : ''}
                 </div>
 
-                <!-- 倉管雙儲存地點下拉選單 -->
+                <!-- 儲存地點下拉選單 -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
                     <label class="block text-[11px] font-bold text-slate-500 mb-0.5">
-                      <i class="fa-solid fa-warehouse text-emerald-600 mr-1"></i>完整貨儲存地點 ${!canEditWarehouse ? '<span class="text-[10px] text-slate-400 font-normal">(唯讀)</span>' : ''}：
+                      <i class="fa-solid fa-warehouse text-emerald-600 mr-1"></i>完整貨儲存地點 ${!canEditCount ? '<span class="text-[10px] text-slate-400 font-normal">(唯讀)</span>' : ''}：
                     </label>
-                    <select ${!canEditWarehouse ? 'disabled' : ''} onchange="updateItemField('${item.id}', 'location', this.value)" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs font-semibold bg-white text-slate-800 focus:ring-1 focus:ring-indigo-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-600">
+                    <select ${!canEditCount ? 'disabled' : ''} onchange="updateItemField('${item.id}', 'location', this.value)" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs font-semibold bg-white text-slate-800 focus:ring-1 focus:ring-indigo-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-600">
                       ${renderLocationOptions(item.location, '-- 請選擇完整貨地點 --')}
                     </select>
                   </div>
                   <div>
                     <label class="block text-[11px] font-bold text-slate-500 mb-0.5">
-                      <i class="fa-solid fa-box-open text-teal-600 mr-1"></i>散貨儲存地點 ${!canEditWarehouse ? '<span class="text-[10px] text-slate-400 font-normal">(唯讀)</span>' : ''}：
+                      <i class="fa-solid fa-box-open text-teal-600 mr-1"></i>散貨儲存地點 ${!canEditCount ? '<span class="text-[10px] text-slate-400 font-normal">(唯讀)</span>' : ''}：
                     </label>
-                    <select ${!canEditWarehouse ? 'disabled' : ''} onchange="updateItemField('${item.id}', 'looseLocation', this.value)" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs font-semibold bg-white text-slate-800 focus:ring-1 focus:ring-teal-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-600">
+                    <select ${!canEditCount ? 'disabled' : ''} onchange="updateItemField('${item.id}', 'looseLocation', this.value)" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs font-semibold bg-white text-slate-800 focus:ring-1 focus:ring-teal-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-600">
                       ${renderLocationOptions(item.looseLocation, '-- 無散貨 / 未指定 --')}
                     </select>
                   </div>
                 </div>
 
-                <!-- 倉管與品管檢視：產品批號與有效日期為唯讀資訊 -->
+                <!-- 品管檢視：產品批號與有效日期為唯讀資訊 -->
                 ${(currentRole !== 'buyer' && currentRole !== 'admin') ? `
                   <div class="grid grid-cols-2 gap-2">
                     <div>
@@ -2180,16 +2023,13 @@
                   ${isExpiringSoon ? `<div class="text-[11px] text-orange-600 font-bold flex items-center gap-1"><i class="fa-solid fa-clock"></i> 即期品提醒：距離有效日期僅剩 ${expInfo.daysLeft} 天！</div>` : ''}
                 ` : ''}
 
-                <!-- 數量顯示與倉管初盤輸入區 -->
+                <!-- 帳面與正式實盤數量摘要（唯讀） -->
                 <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200/80 text-xs space-y-2">
                   <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-200/70">
                     <div>
                       <span class="text-slate-500">帳面數量：</span>
-                      <span class="font-bold text-slate-700">${item.systemQty} ${escapeHtml(item.unit)}</span>
-                    </div>
-                    <div>
-                      <span class="text-slate-500">倉管初盤總數：</span>
-                      <span id="warehouseTotalSpan_${item.id}" class="font-bold text-teal-700">${warehouseTotal} ${escapeHtml(item.unit)}</span>
+                      <span class="font-bold text-slate-700">${round4(item.systemQty ?? 0)} ${escapeHtml(item.unit)}</span>
+                      <span class="text-[10px] text-slate-400 ml-1">(匯入值)</span>
                     </div>
                     <div>
                       <span class="text-slate-500">正式實盤數量：</span>
@@ -2197,41 +2037,6 @@
                       ${isOfficialAdjusted ? `<span class="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded font-bold ml-1">採購修訂</span>` : ''}
                     </div>
                   </div>
-                  <div class="grid grid-cols-2 gap-2">
-                    <div>
-                      <label class="block text-[11px] font-bold text-slate-600 mb-0.5">完整貨數量 (${escapeHtml(item.unit)}) ${!canEditWarehouse ? '<span class="text-[10px] text-slate-400 font-normal">(唯讀)</span>' : ''}：</label>
-                      <input type="number" step="any" id="intactInput_${item.id}" value="${intactQty}" ${!canEditWarehouse ? 'disabled' : ''} onchange="updateQuantities('${item.id}', 'intact', this.value)" class="w-full border border-slate-300 bg-white rounded px-2 py-1 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-600">
-                    </div>
-                    <div>
-                      <label class="block text-[11px] font-bold text-teal-700 mb-0.5">散貨數量 (${escapeHtml(item.unit)}) ${!canEditWarehouse ? '<span class="text-[10px] text-slate-400 font-normal">(唯讀)</span>' : ''}：</label>
-                      <input type="number" step="any" id="looseInput_${item.id}" value="${looseQty}" ${!canEditWarehouse ? 'disabled' : ''} onchange="updateQuantities('${item.id}', 'loose', this.value)" class="w-full border border-teal-300 bg-white rounded px-2 py-1 text-xs font-bold text-teal-900 focus:outline-none focus:ring-1 focus:ring-teal-500 disabled:bg-slate-100 disabled:text-slate-600">
-                    </div>
-                  </div>
-
-                  ${(currentRole === 'warehouse' || currentRole === 'admin') ? `
-                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
-                      <div class="text-[11px] text-slate-500">
-                        ${isWarehouseDone 
-                          ? `<span class="text-teal-700 font-semibold"><i class="fa-solid fa-circle-check mr-1"></i>已初盤 (${escapeHtml(item.warehouseAuditor || '')} ${escapeHtml(item.warehouseTime || '')})</span>` 
-                          : `<span>確認儲位與初盤數量後請操作：</span>`}
-                      </div>
-                      <div class="flex items-center gap-1.5 flex-wrap">
-                        ${(!isWarehouseDone && canEditWarehouse) ? `
-                          <button type="button" onclick="quickMatchWarehouse('${item.id}')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-sm transition" title="確認數量與帳面 (${item.systemQty} ${escapeHtml(item.unit)}) 一致並完成初盤">
-                            <i class="fa-solid fa-check-double mr-1"></i>帳實相符
-                          </button>
-                        ` : ''}
-                        <button onclick="saveWarehouseCheck('${item.id}')" ${!canEditWarehouse ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg text-xs font-bold ${isWarehouseDone ? 'bg-teal-100 text-teal-800 border border-teal-300' : 'bg-emerald-600 text-white hover:bg-emerald-700'} shadow-sm disabled:opacity-50 transition">
-                          <i class="fa-solid fa-floppy-disk mr-1"></i>${isWarehouseDone ? '更新初盤紀錄' : '儲存初盤紀錄'}
-                        </button>
-                        ${isWarehouseDone && canEditWarehouse ? `
-                          <button onclick="resetWarehouseCheck('${item.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-200 text-slate-700 hover:bg-slate-300 transition">
-                            重置
-                          </button>
-                        ` : ''}
-                      </div>
-                    </div>
-                  ` : ''}
                 </div>
 
                 <!-- 採購覆核與盤點鎖定區塊 -->
@@ -2247,6 +2052,10 @@
                       </button>
                     </div>
 
+                    <div class="text-[11px] text-amber-900/80">
+                      帳面數量（匯入值，唯讀）：<span class="font-bold">${round4(item.systemQty ?? 0)} ${escapeHtml(item.unit)}</span>
+                    </div>
+
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <div>
                         <label class="block text-[11px] font-bold text-amber-900 mb-0.5">產品批號：</label>
@@ -2260,12 +2069,15 @@
                         <div class="flex items-center justify-between mb-0.5">
                           <label class="text-[11px] font-bold text-amber-900">正式實盤數量 (${escapeHtml(item.unit)})：</label>
                           ${isOfficialAdjusted && canEditBuyer ? `
-                            <button onclick="resetOfficialActualQty('${item.id}')" class="text-[10px] text-amber-700 underline hover:text-amber-950" title="恢復帶入倉管初盤總數">帶入初盤</button>
+                            <button onclick="resetOfficialActualQty('${item.id}')" class="text-[10px] text-amber-700 underline hover:text-amber-950" title="恢復為完整貨＋散貨合計">帶入合計</button>
                           ` : ''}
                         </div>
-                        <input type="number" step="any" value="${finalActual}" ${!canEditBuyer ? 'disabled' : ''} onchange="updateOfficialActualQty('${item.id}', this.value)" class="w-full border border-amber-400 bg-white rounded px-2 py-1 text-xs font-black text-amber-950 focus:ring-1 focus:ring-amber-500 focus:outline-none disabled:bg-amber-100/60 disabled:text-slate-500">
+                        <input type="text" inputmode="decimal" id="finalActualInput_${item.id}" value="${escapeHtml(item.officialActualFormula || String(finalActual))}" ${!canEditBuyer ? 'disabled' : ''} placeholder="如 10+20*2" oninput="previewFinalExpression('${item.id}', this.value)" onblur="commitFinalExpression('${item.id}', this.value)" onkeydown="if(event.key === 'Enter') this.blur()" class="w-full border border-amber-400 bg-white rounded px-2 py-1 text-xs font-black text-amber-950 focus:ring-1 focus:ring-amber-500 focus:outline-none disabled:bg-amber-100/60 disabled:text-slate-500">
+                        <div id="finalPreview_${item.id}" class="text-[10px] mt-0.5 min-h-[14px] font-semibold ${item.officialActualFormula ? 'text-emerald-700 font-bold' : ''}">${item.officialActualFormula ? `= ${finalActual} ${escapeHtml(item.unit)}（公式計算結果）` : ''}</div>
                       </div>
                     </div>
+
+                    <div class="text-[10px] text-amber-800/80"><i class="fa-solid fa-calculator mr-1"></i>正式實盤數量可輸入四則算式（+ - * / 與括號），例如 <span class="font-mono font-bold">10+20+5</span> 或 <span class="font-mono font-bold">(30-5)/2</span>；結尾為數字或 <span class="font-mono font-bold">)</span> 時才會計算並保留公式；停在符號時保留原式不寫入。</div>
 
                     ${isExpired ? `<div class="text-[11px] text-rose-600 font-bold flex items-center gap-1"><i class="fa-solid fa-circle-exclamation"></i> 警告：該有效日期已過期！</div>` : ''}
                     ${isExpiringSoon ? `<div class="text-[11px] text-orange-600 font-bold flex items-center gap-1"><i class="fa-solid fa-clock"></i> 即期品提醒：距離有效日期僅剩 ${expInfo.daysLeft} 天！</div>` : ''}
@@ -2277,7 +2089,7 @@
                   </div>
                 ` : ((item.buyerNote || isOfficialAdjusted) ? `
                   <div class="text-xs bg-amber-50 border border-amber-200 p-2 rounded-lg text-amber-900 space-y-1">
-                    ${isOfficialAdjusted ? `<div><span class="font-bold">採購正式實盤數量：</span> <span class="font-black">${finalActual} ${escapeHtml(item.unit)}</span> <span class="text-[11px] text-amber-700">(倉管初盤：${warehouseTotal} ${escapeHtml(item.unit)})</span></div>` : ''}
+                    ${isOfficialAdjusted ? `<div><span class="font-bold">採購正式實盤數量：</span> <span class="font-black">${finalActual} ${escapeHtml(item.unit)}</span> <span class="text-[11px] text-amber-700">(盤點合計：${countedTotal} ${escapeHtml(item.unit)})</span></div>` : ''}
                     ${item.buyerNote ? `<div><span class="font-bold">採購覆核說明：</span> ${escapeHtml(item.buyerNote)}</div>` : ''}
                   </div>
                 ` : '')}
@@ -2398,121 +2210,118 @@
       updateDashboard();
     }
 
-    // 倉管一鍵「帳實相符」快速初盤
-    function quickMatchWarehouse(id) {
-      if (isGlobalLocked) return;
-      const item = inventoryData.find(i => i.id === id);
-      if (!item || item.lockedByBuyer) return;
-      if (currentRole !== 'warehouse' && currentRole !== 'admin') return;
+    // 安全解析四則運算算式：僅允許數字、小數點與 + - * / ( )（含全形符號）
+    function evaluateQuantityExpression(rawValue) {
+      const original = String(rawValue ?? '').trim();
+      if (!original) return { ok: false, value: 0, reason: '請輸入數字或算式' };
 
-      const sysQty = round4(item.systemQty ?? 0);
-      db.ref(`inventory_items/${id}`).update({
-        intactQty: sysQty,
-        looseQty: 0,
-        actualQty: sysQty,
-        hasLooseStock: '否',
-        warehouseCompleted: true,
-        warehouseAuditor: selectedAuditor,
-        warehouseTime: new Date().toLocaleString('zh-TW')
-      });
+      const expr = original
+        .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+        .replace(/．/g, '.')
+        .replace(/＋/g, '+').replace(/－/g, '-')
+        .replace(/×/g, '*').replace(/＊/g, '*')
+        .replace(/÷/g, '/').replace(/／/g, '/')
+        .replace(/（/g, '(').replace(/）/g, ')')
+        .replace(/\s+/g, '');
 
-      recordAuditLog(item, '一鍵帳實相符初盤', `完整貨 ${sysQty} + 散貨 0 = 倉管初盤總數 ${sysQty} ${item.unit}`);
+      const invalid = { ok: false, value: 0, reason: '算式格式錯誤（僅支援數字與 + - * / ( )）' };
+      if (!expr || !/^[0-9+\-*/().]+$/.test(expr)) return invalid;
+      if (expr.includes('//') || expr.includes('/*') || expr.includes('*/') || expr.includes('**')) return invalid;
+
+      try {
+        const value = Function('"use strict"; return (' + expr + ');')();
+        if (typeof value !== 'number' || !Number.isFinite(value)) {
+          return { ok: false, value: 0, reason: '計算結果無效（不可除以 0）' };
+        }
+        return { ok: true, value: round4(value) };
+      } catch (e) {
+        return invalid;
+      }
     }
 
-    // 倉管儲存初盤紀錄
-    function saveWarehouseCheck(id) {
-      if (isGlobalLocked) return;
+    // 公式必須以數字或右括號結尾才視為完成；停在運算子時不計算、不寫入
+    function isExpressionComplete(rawValue) {
+      const text = String(rawValue ?? '').trim();
+      if (!text) return false;
+      return /[0-9)）]/.test(text.slice(-1));
+    }
+
+    // 正式實盤數量：輸入即時預覽算式結果（不重繪列表，避免鍵盤收合）
+    function previewFinalExpression(id, rawValue) {
+      const preview = document.getElementById(`finalPreview_${id}`);
+      if (!preview) return;
+      const baseClass = 'text-[10px] mt-0.5 min-h-[14px] font-semibold';
+      const text = String(rawValue ?? '').trim();
+      if (!text) { preview.innerText = ''; preview.className = baseClass; return; }
+
+      if (!isExpressionComplete(text)) {
+        preview.innerText = '公式尚未完成（結尾需為數字或右括號），已保留原式';
+        preview.className = baseClass + ' text-amber-600 font-bold';
+        return;
+      }
+
+      const item = inventoryData.find(i => i.id === id);
+      const unit = item ? item.unit : '';
+      const result = evaluateQuantityExpression(text);
+      if (result.ok) {
+        preview.innerText = `= ${result.value} ${unit}`;
+        preview.className = baseClass + ' text-emerald-700 font-bold';
+      } else {
+        preview.innerText = result.reason;
+        preview.className = baseClass + ' text-rose-600 font-bold';
+      }
+    }
+
+    // 正式實盤數量：離開欄位後將算式結果寫入；格式錯誤則還原為原值
+    function commitFinalExpression(id, rawValue) {
       const item = inventoryData.find(i => i.id === id);
       if (!item) return;
-      if (item.lockedByBuyer) return;
 
-      const oldIntact = getIntactQty(item);
-      const oldLoose = getLooseQty(item);
-      const intactEl = document.getElementById(`intactInput_${id}`);
-      const looseEl = document.getElementById(`looseInput_${id}`);
-      const intact = intactEl ? round4(parseFloat(intactEl.value) || 0) : oldIntact;
-      const loose = looseEl ? round4(parseFloat(looseEl.value) || 0) : oldLoose;
-      const warehouseTotal = round4(intact + loose);
+      const input = document.getElementById(`finalActualInput_${id}`);
+      const preview = document.getElementById(`finalPreview_${id}`);
+      const baseClass = 'text-[10px] mt-0.5 min-h-[14px] font-semibold';
+      const text = String(rawValue ?? '').trim();
+      const currentValue = getFinalActualQty(item);
+      const restoreValue = item.officialActualFormula || String(currentValue);
 
-      if (intact !== oldIntact) {
-        recordAuditLog(item, '修改完整貨數量', `${oldIntact} → ${intact} ${item.unit}`);
-      }
-      if (loose !== oldLoose) {
-        recordAuditLog(item, '修改散貨數量', `${oldLoose} → ${loose} ${item.unit}`);
-      }
-
-      db.ref(`inventory_items/${id}`).update({
-        intactQty: intact,
-        looseQty: loose,
-        actualQty: warehouseTotal,
-        hasLooseStock: loose > 0 ? '是' : '否',
-        warehouseCompleted: true,
-        warehouseAuditor: selectedAuditor,
-        warehouseTime: new Date().toLocaleString('zh-TW')
-      });
-
-      recordAuditLog(item, item.warehouseCompleted ? '更新初盤紀錄' : '儲存初盤紀錄', `完整貨 ${intact} + 散貨 ${loose} = 倉管初盤總數 ${warehouseTotal} ${item.unit}`);
-    }
-
-    // 重置倉管初盤狀態
-    function resetWarehouseCheck(id) {
-      if (isGlobalLocked) return;
-      const item = inventoryData.find(i => i.id === id);
-      if (!item || item.lockedByBuyer) return;
-      if (!confirm('確定要重置此品項的「已初盤」狀態嗎？')) return;
-      db.ref(`inventory_items/${id}`).update({
-        warehouseCompleted: false,
-        warehouseAuditor: '',
-        warehouseTime: ''
-      });
-      recordAuditLog(item, '重置初盤狀態', '已初盤 → 待初盤');
-    }
-
-    // 更新完整貨與散貨數量（局部更新摘要數字，避免手機輸入時整頁重繪收起鍵盤）
-    function updateQuantities(id, type, rawValue) {
-      if (isGlobalLocked) return;
-      const item = inventoryData.find(i => i.id === id);
-      if (!item || item.lockedByBuyer) return;
-
-      const oldIntact = getIntactQty(item);
-      const oldLoose = getLooseQty(item);
-      const parsedVal = round4(parseFloat(rawValue) || 0);
-      const intact = type === 'intact' ? parsedVal : oldIntact;
-      const loose = type === 'loose' ? parsedVal : oldLoose;
-      const warehouseTotal = round4(intact + loose);
-
-      item.intactQty = intact;
-      item.looseQty = loose;
-      item.actualQty = warehouseTotal;
-
-      const totalSpan = document.getElementById(`warehouseTotalSpan_${id}`);
-      if (totalSpan) totalSpan.innerText = `${warehouseTotal} ${item.unit}`;
-      if (!hasOfficialOverride(item)) {
-        const finalSpan = document.getElementById(`finalActualSpan_${id}`);
-        if (finalSpan) finalSpan.innerText = `${warehouseTotal} ${item.unit}`;
+      if (!text) {
+        if (input) input.value = restoreValue;
+        if (preview) {
+          preview.innerText = item.officialActualFormula ? `= ${currentValue} ${item.unit}（公式計算結果）` : '';
+          preview.className = baseClass + (item.officialActualFormula ? ' text-emerald-700 font-bold' : '');
+        }
+        return;
       }
 
-      const updates = {
-        intactQty: intact,
-        looseQty: loose,
-        actualQty: warehouseTotal
-      };
-
-      if (type === 'intact' && intact !== oldIntact) {
-        recordAuditLog(item, '修改完整貨數量', `${oldIntact} → ${intact} ${item.unit}`);
+      if (!isExpressionComplete(text)) {
+        if (input) input.value = text;
+        if (preview) {
+          preview.innerText = '公式尚未完成（結尾需為數字或右括號），已保留原式，未寫入';
+          preview.className = baseClass + ' text-amber-600 font-bold';
+        }
+        return;
       }
 
-      if (type === 'loose' && loose !== oldLoose) {
-        const newHasLoose = loose > 0 ? '是' : '否';
-        updates.hasLooseStock = newHasLoose;
-        recordAuditLog(item, '修改散貨數量', `${oldLoose} → ${loose} ${item.unit} (是否有散貨連動：${newHasLoose})`);
+      const result = evaluateQuantityExpression(text);
+      if (!result.ok) {
+        if (input) input.value = restoreValue;
+        if (preview) {
+          preview.innerText = `${result.reason}，已還原為 ${restoreValue}`;
+          preview.className = baseClass + ' text-rose-600 font-bold';
+        }
+        return;
       }
 
-      db.ref(`inventory_items/${id}`).update(updates);
+      updateOfficialActualQty(id, result.value, text);
+      if (input) input.value = text;
+      if (preview) {
+        preview.innerText = `= ${result.value} ${item.unit}（公式已保留）`;
+        preview.className = baseClass + ' text-emerald-700 font-bold';
+      }
     }
 
     // 採購修改正式實盤數量
-    function updateOfficialActualQty(id, rawValue) {
+    function updateOfficialActualQty(id, rawValue, formulaText) {
       if (isGlobalLocked) return;
       const item = inventoryData.find(i => i.id === id);
       if (!item || item.lockedByBuyer) return;
@@ -2520,15 +2329,24 @@
 
       const oldFinal = getFinalActualQty(item);
       const newVal = round4(parseFloat(rawValue) || 0);
+      const updates = { officialActualQty: newVal };
 
-      db.ref(`inventory_items/${id}/officialActualQty`).set(newVal);
+      if (formulaText !== undefined && formulaText !== null) {
+        updates.officialActualFormula = String(formulaText).trim();
+      }
+
+      db.ref(`inventory_items/${id}`).update(updates);
+
+      const finalSpan = document.getElementById(`finalActualSpan_${id}`);
+      if (finalSpan) finalSpan.innerText = `${newVal} ${item.unit}`;
 
       if (oldFinal !== newVal) {
-        recordAuditLog(item, '修改正式實盤數量', `${oldFinal} → ${newVal} ${item.unit}`);
+        const formulaNote = updates.officialActualFormula ? ` (公式: ${updates.officialActualFormula})` : '';
+        recordAuditLog(item, '修改正式實盤數量', `${oldFinal} → ${newVal} ${item.unit}${formulaNote}`);
       }
     }
 
-    // 採購一鍵恢復帶入倉管初盤總數
+    // 採購一鍵恢復為完整貨＋散貨合計
     function resetOfficialActualQty(id) {
       if (isGlobalLocked) return;
       const item = inventoryData.find(i => i.id === id);
@@ -2536,12 +2354,20 @@
       if (currentRole !== 'buyer' && currentRole !== 'admin') return;
 
       const oldFinal = getFinalActualQty(item);
-      const warehouseTotal = getWarehouseTotalQty(item);
+      const countedTotal = getCountedTotalQty(item);
 
-      db.ref(`inventory_items/${id}/officialActualQty`).set(null);
+      db.ref(`inventory_items/${id}`).update({ officialActualQty: null, officialActualFormula: null });
 
-      if (oldFinal !== warehouseTotal) {
-        recordAuditLog(item, '恢復正式實盤為倉管初盤數', `${oldFinal} → ${warehouseTotal} ${item.unit}`);
+      const finalInput = document.getElementById(`finalActualInput_${id}`);
+      if (finalInput) finalInput.value = countedTotal;
+      const preview = document.getElementById(`finalPreview_${id}`);
+      if (preview) {
+        preview.innerText = '';
+        preview.className = 'text-[10px] mt-0.5 min-h-[14px] font-semibold';
+      }
+
+      if (oldFinal !== countedTotal) {
+        recordAuditLog(item, '恢復正式實盤為盤點合計', `${oldFinal} → ${countedTotal} ${item.unit}`);
       }
     }
 
@@ -2786,8 +2612,6 @@
 
       const currentStatusFilter = document.getElementById('statusFilter')?.value || 'all';
       const total = inventoryData.length;
-      const warehouseDone = inventoryData.filter(i => !!i.warehouseCompleted).length;
-      const warehousePending = total - warehouseDone;
       const qcDone = inventoryData.filter(i => !!i.audited).length;
       const qcPending = total - qcDone;
       const normal = inventoryData.filter(i => !!i.audited && i.condition === 'normal').length;
@@ -2809,36 +2633,7 @@
         badgeBg: 'bg-emerald-50 text-emerald-700 border-emerald-200'
       };
 
-      if (currentRole === 'warehouse') {
-        percent = total > 0 ? Math.round((warehouseDone / total) * 100) : 0;
-        progTitle = '倉管初盤進度';
-        progSub = `已初盤 ${warehouseDone} / ${total} 筆`;
-        progRemainText = total === 0 ? '尚未匯入盤點品項' : (warehousePending === 0 ? '已全數完成初盤作業' : `尚有 ${warehousePending} 筆待初盤`);
-        ringTheme = {
-          startColor: '#86efac',
-          endColor: '#15803d',
-          trackColor: '#dcfce7',
-          textColor: 'text-emerald-700',
-          badgeBg: 'bg-emerald-50 text-emerald-700 border-emerald-200'
-        };
-
-        dashHtml = `
-          <div class="grid grid-cols-3 gap-2 text-center">
-            <button type="button" onclick="filterByDashboardStatus('all')" class="bg-white p-2.5 rounded-xl border ${currentStatusFilter === 'all' ? 'border-slate-500 ring-2 ring-slate-300' : 'border-slate-200 hover:border-slate-400'} shadow-sm cursor-pointer transition">
-              <div class="text-xs text-slate-500">總品項</div>
-              <div class="text-lg font-black text-slate-800">${total}</div>
-            </button>
-            <button type="button" onclick="filterByDashboardStatus('pending_warehouse')" class="bg-white p-2.5 rounded-xl border ${currentStatusFilter === 'pending_warehouse' ? 'border-amber-500 ring-2 ring-amber-300' : 'border-amber-200 hover:border-amber-400'} shadow-sm bg-amber-50/30 cursor-pointer transition">
-              <div class="text-xs text-amber-700 font-semibold">待初盤</div>
-              <div class="text-lg font-black text-amber-600">${warehousePending}</div>
-            </button>
-            <button type="button" onclick="filterByDashboardStatus('completed_warehouse')" class="bg-white p-2.5 rounded-xl border ${currentStatusFilter === 'completed_warehouse' ? 'border-teal-500 ring-2 ring-teal-300' : 'border-teal-200 hover:border-teal-400'} shadow-sm bg-teal-50/40 cursor-pointer transition">
-              <div class="text-xs text-teal-700 font-semibold">已初盤</div>
-              <div class="text-lg font-black text-teal-600">${warehouseDone}</div>
-            </button>
-          </div>
-        `;
-      } else if (currentRole === 'qc') {
+      if (currentRole === 'qc') {
         percent = total > 0 ? Math.round((qcDone / total) * 100) : 0;
         progTitle = '品管檢查進度';
         progSub = `已檢查 ${qcDone} / ${total} 筆`;
@@ -2912,7 +2707,7 @@
         percent = total > 0 ? Math.round((buyerLocked / total) * 100) : 0;
         progTitle = '整體盤點進度';
         progSub = `採購已鎖定確認 ${buyerLocked} / ${total} 筆`;
-        progRemainText = total === 0 ? '尚未匯入盤點品項' : `初盤 ${warehouseDone} 筆 · 品管 ${qcDone} 筆 · 採購鎖定 ${buyerLocked} 筆`;
+        progRemainText = total === 0 ? '尚未匯入盤點品項' : `品管 ${qcDone} 筆 · 採購鎖定 ${buyerLocked} 筆`;
         ringTheme = {
           startColor: '#d8b4fe',
           endColor: '#6b21a8',
@@ -2923,14 +2718,11 @@
 
         dashHtml = `
           <div class="space-y-2">
-            <div class="grid grid-cols-4 gap-2 text-center">
+            <div class="grid grid-cols-3 gap-2 text-center">
               <button type="button" onclick="filterByDashboardStatus('all')" class="bg-white p-2.5 rounded-xl border ${currentStatusFilter === 'all' ? 'border-slate-500 ring-2 ring-slate-300' : 'border-slate-200 hover:border-slate-400'} shadow-sm cursor-pointer transition">
                 <div class="text-xs text-slate-500">總品項</div>
                 <div class="text-lg font-black text-slate-800">${total}</div>
               </button>
-              <button type="button" onclick="filterByDashboardStatus('completed_warehouse')" class="bg-white p-2.5 rounded-xl border ${currentStatusFilter === 'completed_warehouse' ? 'border-teal-500 ring-2 ring-teal-300' : 'border-teal-200 hover:border-teal-400'} shadow-sm bg-teal-50/30 cursor-pointer transition">
-                <div class="text-xs text-teal-700 font-semibold">已初盤</div>
-                <div class="text-lg font-black text-teal-600">${warehouseDone}</div>
               </button>
               <button type="button" onclick="filterByDashboardStatus('completed_qc')" class="bg-white p-2.5 rounded-xl border ${currentStatusFilter === 'completed_qc' ? 'border-indigo-500 ring-2 ring-indigo-300' : 'border-indigo-200 hover:border-indigo-400'} shadow-sm bg-indigo-50/30 cursor-pointer transition">
                 <div class="text-xs text-indigo-700 font-semibold">已檢查</div>
@@ -3000,681 +2792,6 @@
       `;
     }
 
-    // 解析掃描結果：支援舊式 1D 單一料號條碼，以及新式 2D QR Code（產品編號|產品批號|有效日期，亦向下相容舊版4欄含公司）
-    function parseScannedPayload(rawText) {
-      const text = (rawText || '').trim();
-      if (!text) return null;
-
-      if (text.includes('|')) {
-        const parts = text.split('|').map(s => s.trim());
-        return {
-          isStructuredQr: true,
-          raw: text,
-          sku: parts[0] || '',
-          batchNo: parts[1] || '',
-          expDate: normalizeDateString(parts[2] || '') || (parts[2] || ''),
-          company: parts[3] || ''
-        };
-      }
-      return {
-        isStructuredQr: false,
-        raw: text,
-        sku: text,
-        batchNo: '',
-        expDate: '',
-        company: ''
-      };
-    }
-
-    // 相機雙模條碼掃描器控制 (同時支援 1D Barcode 與 2D QR Code)
-    function openBarcodeScanner(target) {
-      currentScanTarget = target || 'search';
-      document.getElementById('barcodeScannerModal').classList.remove('hidden');
-      const statusEl = document.getElementById('scannerStatusText');
-      statusEl.innerText = '正在啟動雙模相機鏡頭 (支援 1D 條碼與 2D QR Code)...';
-
-      if (typeof Html5Qrcode === 'undefined') {
-        statusEl.innerText = '掃碼套件載入失敗，請檢查網路連線。';
-        return;
-      }
-
-      if (html5QrScanner) {
-        try { html5QrScanner.clear(); } catch (e) {}
-      }
-
-      // 明確啟用所有常見 1D 一維條碼與 2D QR Code 格式
-      const supportedFormats = typeof Html5QrcodeSupportedFormats !== 'undefined' ? [
-        Html5QrcodeSupportedFormats.QR_CODE,
-        Html5QrcodeSupportedFormats.CODE_128,
-        Html5QrcodeSupportedFormats.CODE_39,
-        Html5QrcodeSupportedFormats.CODE_93,
-        Html5QrcodeSupportedFormats.EAN_13,
-        Html5QrcodeSupportedFormats.EAN_8,
-        Html5QrcodeSupportedFormats.UPC_A,
-        Html5QrcodeSupportedFormats.UPC_E,
-        Html5QrcodeSupportedFormats.ITF,
-        Html5QrcodeSupportedFormats.CODABAR,
-        Html5QrcodeSupportedFormats.DATA_MATRIX
-      ] : undefined;
-
-      html5QrScanner = supportedFormats
-        ? new Html5Qrcode('qrReader', { formatsToSupport: supportedFormats, verbose: false })
-        : new Html5Qrcode('qrReader');
-
-      html5QrScanner.start(
-        { facingMode: 'environment' },
-        {
-          fps: 12,
-          qrbox: { width: 230, height: 230 },
-          aspectRatio: 1.0
-        },
-        (decodedText) => {
-          const parsed = parseScannedPayload(decodedText);
-          if (!parsed) return;
-          closeBarcodeScanner();
-
-          if (currentScanTarget === 'addSku' || currentScanTarget === 'addFullQr') {
-            document.getElementById('newItemSku').value = parsed.sku;
-            if (parsed.isStructuredQr) {
-              if (parsed.batchNo) document.getElementById('newItemBatch').value = parsed.batchNo;
-              if (parsed.expDate) document.getElementById('newItemExp').value = parsed.expDate;
-              if (parsed.company) document.getElementById('newItemCompany').value = parsed.company;
-              const matchedMaster = inventoryData.find(i => (i.sku || '').trim() === parsed.sku);
-              if (matchedMaster && !document.getElementById('newItemName').value) {
-                document.getElementById('newItemName').value = matchedMaster.name || '';
-                if (matchedMaster.category) document.getElementById('newItemCategory').value = matchedMaster.category;
-                if (matchedMaster.unit) document.getElementById('newItemUnit').value = matchedMaster.unit;
-              }
-            }
-          } else {
-            // 主畫面雙模掃碼定位
-            if (parsed.isStructuredQr) {
-              const compSelect = document.getElementById('companyFilter');
-              if (parsed.company && compSelect) {
-                const hasCompOption = Array.from(compSelect.options).some(opt => opt.value === parsed.company);
-                compSelect.value = hasCompOption ? parsed.company : 'all';
-              }
-              const searchKey = parsed.batchNo || parsed.sku;
-              document.getElementById('searchInput').value = searchKey;
-              handleFilterChange();
-
-              // 若精準命中單筆品項，自動展開該卡片方便立即盤點
-              const exactMatches = inventoryData.filter(item =>
-                (!parsed.sku || (item.sku || '').trim() === parsed.sku) &&
-                (!parsed.batchNo || (item.batchNo || '').trim() === parsed.batchNo) &&
-                (!parsed.company || (item.company || '').trim() === parsed.company)
-              );
-              if (exactMatches.length === 1) {
-                expandedItemIds.add(exactMatches[0].id);
-                renderItemList();
-                fetchItemAuditLogs(exactMatches[0].id);
-              }
-            } else {
-              document.getElementById('searchInput').value = parsed.sku;
-              handleFilterChange();
-            }
-          }
-        },
-        () => {}
-      ).then(() => {
-        statusEl.innerText = '請將 1D 條碼或正方形 QR Code 對準鏡頭框內...';
-      }).catch((err) => {
-        console.error('相機開啟失敗:', err);
-        statusEl.innerText = '無法開啟相機（請確認瀏覽器已允許相機權限，或改用 HTTPS 連線）。';
-      });
-    }
-
-    // =========================================================================
-    // Google 試算表「總表」製造商即時對照模組 (A欄: 產品代號 → P欄: 製造商)
-    // =========================================================================
-    const MANUFACTURER_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/1C6Os7tQfcyq-VWRlHscFSPgf0-dqXYPxu4y6P2ahKUI/export?format=csv&gid=488323802';
-    let manufacturerLookupMap = {};
-    let manufacturerSyncState = 'idle'; // 'idle' | 'loading' | 'loaded' | 'error'
-
-    function updateManufacturerSyncBadge(statusText, badgeClass) {
-      const badge = document.getElementById('mfgSyncStatusBadge');
-      if (!badge) return;
-      badge.className = `text-[10px] px-1.5 py-0.2 rounded-full font-bold border ${badgeClass} hover:opacity-80 transition`;
-      badge.innerHTML = statusText;
-    }
-
-    async function fetchManufacturerSheetData(forceRefresh = false) {
-      if (manufacturerSyncState === 'loading') return;
-      if (manufacturerSyncState === 'loaded' && !forceRefresh) return;
-
-      manufacturerSyncState = 'loading';
-      updateManufacturerSyncBadge(
-        '<i class="fa-solid fa-spinner fa-spin mr-0.5"></i>同步總表中...',
-        'bg-amber-50 text-amber-800 border-amber-200'
-      );
-
-      try {
-        const fetchUrl = forceRefresh
-          ? `${MANUFACTURER_SHEET_CSV_URL}&_t=${Date.now()}`
-          : MANUFACTURER_SHEET_CSV_URL;
-        const response = await fetch(fetchUrl);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const csvText = await response.text();
-
-        const workbook = XLSX.read(csvText, { type: 'string' });
-        const sheet = workbook.Sheets[workbook.SheetNames[0]];
-        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '' });
-
-        const newMap = {};
-        let mappedCount = 0;
-
-        for (let r = 1; r < rows.length; r++) {
-          const row = rows[r];
-          if (!row || row.length === 0) continue;
-
-          // A 欄 (index 0): 產品代號, P 欄 (index 15): 製造商
-          const rawSkuCell = String(row[0] ?? '').replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
-          const rawMfgCell = String(row[15] ?? '').replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\r?\n+/g, ' ').replace(/\s{2,}/g, ' ').trim();
-
-          if (!rawSkuCell || !rawMfgCell) continue;
-
-          // 支援單一儲存格包含換行多組代號，並移除括號備註（如 0488025(未照射)）
-          const skuTokens = rawSkuCell
-            .split(/[\r\n、,;\/]+/)
-            .map(token => token.replace(/\([^)]*\)/g, '').replace(/（[^）]*）/g, '').trim())
-            .filter(Boolean);
-
-          skuTokens.forEach(code => {
-            const normKey = code.toUpperCase();
-            if (!newMap[normKey]) {
-              newMap[normKey] = rawMfgCell;
-              mappedCount++;
-            }
-          });
-        }
-
-        manufacturerLookupMap = newMap;
-        manufacturerSyncState = 'loaded';
-        updateManufacturerSyncBadge(
-          `<i class="fa-solid fa-circle-check mr-0.5"></i>總表已連線 (${mappedCount}筆)`,
-          'bg-emerald-50 text-emerald-800 border-emerald-200'
-        );
-
-        // 若當前已有輸入產品編號，自動套用對應製造商
-        const currentSku = (document.getElementById('lblSku')?.value || '').trim();
-        if (currentSku) {
-          applyManufacturerBySku(currentSku, false);
-        }
-      } catch (err) {
-        console.error('讀取 Google 試算表製造商失敗:', err);
-        manufacturerSyncState = 'error';
-        updateManufacturerSyncBadge(
-          '<i class="fa-solid fa-triangle-exclamation mr-0.5"></i>連線失敗(重試)',
-          'bg-rose-50 text-rose-800 border-rose-200'
-        );
-      }
-    }
-
-    function applyManufacturerBySku(skuValue, showNotFoundHint = false) {
-      const cleanKey = (skuValue || '').replace(/\([^)]*\)/g, '').replace(/（[^）]*）/g, '').trim().toUpperCase();
-      const hintEl = document.getElementById('mfgLookupResultHint');
-      const mfgInput = document.getElementById('lblManufacturer');
-      if (!mfgInput) return;
-
-      if (!cleanKey) {
-        if (hintEl) hintEl.innerHTML = '';
-        return;
-      }
-
-      const matchedMfg = manufacturerLookupMap[cleanKey];
-      if (matchedMfg) {
-        mfgInput.value = matchedMfg;
-        if (hintEl) {
-          hintEl.innerHTML = `<span class="text-emerald-700 font-bold"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>已從總表自動帶入製造商</span>`;
-        }
-        renderLabelPreview();
-      } else if (manufacturerSyncState === 'loaded' && showNotFoundHint) {
-        if (hintEl) {
-          hintEl.innerHTML = `<span class="text-slate-500"><i class="fa-solid fa-circle-info mr-1"></i>總表查無此代號之製造商資料，可手動填寫</span>`;
-        }
-      } else if (hintEl) {
-        hintEl.innerHTML = '';
-      }
-    }
-
-    function handleLabelSkuChange(skuVal) {
-      applyManufacturerBySku(skuVal, true);
-      renderLabelPreview();
-    }
-
-    // =========================================================================
-    // 管理員專用：10×10 cm 正方形 QR Code 出貨標籤產生與列印模組
-    // =========================================================================
-    let labelPrintQueue = [];
-
-    function isCurrentUserVerifiedAdmin() {
-      const activePerson = personnelList.find(p => p.name === selectedAuditor);
-      return currentRole === 'admin' && activePerson && activePerson.role === 'admin' && isAdminVerified;
-    }
-
-    function openLabelStudioModal() {
-      if (!isCurrentUserVerifiedAdmin()) {
-        alert('權限不足！只有通過管理員密碼驗證的「管理員」才能使用出貨標籤產生與列印系統。');
-        return;
-      }
-      fetchManufacturerSheetData(false);
-      populateLabelInventorySelect();
-      if (!document.getElementById('lblSku').value && !document.getElementById('lblName').value) {
-        loadSampleLabelPreset();
-      } else {
-        renderLabelPreview();
-      }
-      renderLabelQueueUI();
-      document.getElementById('labelStudioModal').classList.remove('hidden');
-      requestAnimationFrame(() => adjustLabelPreviewScale());
-    }
-
-    function openLabelStudioWithItem(itemId) {
-      if (!isCurrentUserVerifiedAdmin()) {
-        alert('權限不足！只有管理員可使用此功能。');
-        return;
-      }
-      fetchManufacturerSheetData(false);
-      populateLabelInventorySelect();
-      const sel = document.getElementById('labelInventorySelect');
-      if (sel) sel.value = itemId;
-      handleLabelInventorySelect(itemId);
-      renderLabelQueueUI();
-      document.getElementById('labelStudioModal').classList.remove('hidden');
-      requestAnimationFrame(() => adjustLabelPreviewScale());
-    }
-
-    function closeLabelStudioModal() {
-      document.getElementById('labelStudioModal').classList.add('hidden');
-    }
-
-    function populateLabelInventorySelect() {
-      const sel = document.getElementById('labelInventorySelect');
-      if (!sel) return;
-      sel.innerHTML = `<option value="">-- 選擇現有庫存品項自動帶入 (共 ${inventoryData.length} 筆) --</option>` +
-        inventoryData.map(item => {
-          const label = `[${item.sku || '無編號'}] ${item.name || ''} ${item.batchNo ? '(批:' + item.batchNo + ')' : ''} ${item.company ? '[' + item.company + ']' : ''}`;
-          return `<option value="${escapeHtml(item.id)}">${escapeHtml(label)}</option>`;
-        }).join('');
-    }
-
-    // 將日期字串轉為 YYYY/MM/DD 顯示格式（若無法解析為標準日期則保留原字串並替換 - 或 . 為 /）
-    function formatLabelDateSlash(raw) {
-      const str = (raw || '').trim();
-      if (!str) return '';
-      const norm = normalizeDateString(str);
-      if (norm && /^\d{4}-\d{2}-\d{2}$/.test(norm)) {
-        return norm.replace(/-/g, '/');
-      }
-      if (/^\d{4}[-.]\d{1,2}[-.]\d{1,2}$/.test(str)) {
-        const parts = str.split(/[-.]/);
-        return `${parts[0]}/${parts[1].padStart(2, '0')}/${parts[2].padStart(2, '0')}`;
-      }
-      return str;
-    }
-
-    // 全選 / 僅留必填 標籤顯示項目勾選框
-    function toggleAllLabelFields(selectAll) {
-      const allKeys = [
-        'name', 'ingredient', 'weight', 'batch', 'mfgDate', 'expDate',
-        'sku', 'company', 'manufacturer', 'distributor', 'address', 'phone', 'origin', 'remark'
-      ];
-      const requiredKeys = ['name', 'batch', 'expDate', 'sku'];
-      allKeys.forEach(k => {
-        const el = document.getElementById(`chkShow_${k}`);
-        if (el) el.checked = selectAll ? true : requiredKeys.includes(k);
-      });
-      renderLabelPreview();
-    }
-
-    function handleLabelInventorySelect(itemId) {
-      const item = inventoryData.find(i => i.id === itemId);
-      if (!item) return;
-
-      document.getElementById('lblSku').value = item.sku || '';
-      document.getElementById('lblName').value = item.name || '';
-      document.getElementById('lblIngredient').value = item.name || '';
-      document.getElementById('lblBatch').value = item.batchNo || '';
-      document.getElementById('lblExpDate').value = formatLabelDateSlash(item.expDate);
-      document.getElementById('lblCompany').value = item.company || '佳津';
-      document.getElementById('lblWeight').value = item.unit ? `25${item.unit}` : '25公斤';
-
-      if ((item.company || '').includes('佳津') || !item.company) {
-        document.getElementById('lblDistributor').value = '佳津貿易股份有限公司';
-        document.getElementById('lblAddress').value = '臺北市南港區八德路四段778號4樓';
-        document.getElementById('lblPhone').value = '(02)2788-6279';
-      }
-      // 透過產品代號比對 Google 試算表總表帶入製造商
-      document.getElementById('lblManufacturer').value = '';
-      applyManufacturerBySku(item.sku || '', true);
-      renderLabelPreview();
-    }
-
-    function loadSampleLabelPreset() {
-      document.getElementById('lblSku').value = '0099008';
-      document.getElementById('lblName').value = '紅藜麥';
-      document.getElementById('lblIngredient').value = '紅藜麥';
-      document.getElementById('lblWeight').value = '25公斤';
-      document.getElementById('lblBatch').value = '3685-260126QR';
-      document.getElementById('lblMfgDate').value = '2026/01/26';
-      document.getElementById('lblExpDate').value = '2029/01/26';
-      document.getElementById('lblCompany').value = '佳津';
-      document.getElementById('lblManufacturer').value = 'COLOREXA SOCIEDAD ANONIMA CERRADA';
-      document.getElementById('lblDistributor').value = '佳津貿易股份有限公司';
-      document.getElementById('lblAddress').value = '臺北市南港區八德路四段778號4樓';
-      document.getElementById('lblPhone').value = '(02)2788-6279';
-      document.getElementById('lblOrigin').value = '秘魯';
-      document.getElementById('lblRemark').value = '非供即食，烹煮條件依加工廠條件而訂';
-      applyManufacturerBySku('0099008', false);
-      renderLabelPreview();
-    }
-
-    function getCurrentLabelFormData() {
-      const sku = (document.getElementById('lblSku')?.value || '').trim();
-      const batchNo = (document.getElementById('lblBatch')?.value || '').trim();
-      const rawMfg = (document.getElementById('lblMfgDate')?.value || '').trim();
-      const rawExp = (document.getElementById('lblExpDate')?.value || '').trim();
-      const expNorm = normalizeDateString(rawExp) || rawExp;
-      const company = (document.getElementById('lblCompany')?.value || '').trim();
-
-      // 結構化 QR Code 編碼：產品編號|產品批號|有效日期 (已將原本的公司欄位替換為有效日期)
-      const qrPayload = `${sku}|${batchNo}|${expNorm}`;
-
-      // 讀取顯示項目勾選狀態
-      const isFieldChecked = (key) => {
-        const el = document.getElementById(`chkShow_${key}`);
-        return el ? el.checked : true;
-      };
-      const visibility = {
-        name: isFieldChecked('name'),
-        ingredient: isFieldChecked('ingredient'),
-        weight: isFieldChecked('weight'),
-        batch: isFieldChecked('batch'),
-        mfgDate: isFieldChecked('mfgDate'),
-        expDate: isFieldChecked('expDate'),
-        sku: isFieldChecked('sku'),
-        company: isFieldChecked('company'),
-        manufacturer: isFieldChecked('manufacturer'),
-        distributor: isFieldChecked('distributor'),
-        address: isFieldChecked('address'),
-        phone: isFieldChecked('phone'),
-        origin: isFieldChecked('origin'),
-        remark: isFieldChecked('remark')
-      };
-
-      // 讀取 4 組自訂額外欄位
-      const customFields = [];
-      for (let i = 1; i <= 4; i++) {
-        const show = document.getElementById(`lblCustomShow_${i}`)?.checked ?? true;
-        const label = (document.getElementById(`lblCustomKey_${i}`)?.value || '').trim();
-        const value = (document.getElementById(`lblCustomVal_${i}`)?.value || '').trim();
-        customFields.push({ show, label, value });
-      }
-
-      return {
-        sku,
-        name: (document.getElementById('lblName')?.value || '').trim(),
-        ingredient: (document.getElementById('lblIngredient')?.value || '').trim(),
-        weight: (document.getElementById('lblWeight')?.value || '').trim(),
-        batchNo,
-        mfgDate: formatLabelDateSlash(rawMfg),
-        expDate: formatLabelDateSlash(rawExp),
-        expNorm,
-        company,
-        manufacturer: (document.getElementById('lblManufacturer')?.value || '').trim(),
-        distributor: (document.getElementById('lblDistributor')?.value || '').trim(),
-        address: (document.getElementById('lblAddress')?.value || '').trim(),
-        phone: (document.getElementById('lblPhone')?.value || '').trim(),
-        origin: (document.getElementById('lblOrigin')?.value || '').trim(),
-        remark: (document.getElementById('lblRemark')?.value || '').trim(),
-        visibility,
-        customFields,
-        qrPayload
-      };
-    }
-
-    // 建立單張 10×10 cm 標籤 DOM（支援自選顯示欄位、4 組自訂欄位、日期 YYYY/MM/DD）
-    function createLabel10x10Element(data, uniqueDomId) {
-      const wrapper = document.createElement('div');
-      wrapper.className = 'label-sheet-10x10';
-      const vis = data.visibility || {
-        name: true, ingredient: true, weight: true, batch: true, mfgDate: true, expDate: true,
-        sku: true, company: true, manufacturer: true, distributor: true, address: true, phone: true, origin: true, remark: true
-      };
-      const activeCustomFields = (data.customFields || []).filter(cf => cf.show && (cf.label || cf.value));
-
-      const topLinesHtml = [
-        vis.name ? `<div style="font-size:12.5pt; font-weight:900; letter-spacing:0.3px; margin-bottom:1mm; line-height:1.22;">品　　名：${escapeHtml(data.name || '未填寫')}</div>` : '',
-        vis.ingredient ? `<div><strong>成　　分：</strong>${escapeHtml(data.ingredient || data.name || '-')}</div>` : '',
-        vis.weight ? `<div><strong>淨　　重：</strong>${escapeHtml(data.weight || '-')}</div>` : '',
-        vis.batch ? `<div><strong>批　　號：</strong><span style="font-family:monospace; font-weight:700;">${escapeHtml(data.batchNo || '-')}</span></div>` : '',
-        vis.mfgDate ? `<div><strong>製造日期：</strong><span style="font-family:monospace;">${escapeHtml(data.mfgDate || '-')}</span></div>` : '',
-        vis.expDate ? `<div><strong>有效日期：</strong><span style="font-family:monospace; font-weight:700;">${escapeHtml(data.expDate || '-')}</span></div>` : ''
-      ].filter(Boolean).join('');
-
-      const bottomLinesHtml = [
-        vis.manufacturer && data.manufacturer ? `<div style="word-break:break-word; margin-bottom:0.4mm;"><strong>製造廠商：</strong>${escapeHtml(data.manufacturer)}</div>` : '',
-        vis.distributor && data.distributor ? `<div style="margin-bottom:0.4mm;"><strong>銷 售 商：</strong>${escapeHtml(data.distributor)}</div>` : '',
-        vis.address && data.address ? `<div style="margin-bottom:0.4mm;"><strong>地　　址：</strong>${escapeHtml(data.address)}</div>` : '',
-        vis.phone && data.phone ? `<div style="margin-bottom:0.4mm;"><strong>電　　話：</strong>${escapeHtml(data.phone)}</div>` : '',
-        vis.origin && data.origin ? `<div style="margin-bottom:0.4mm;"><strong>原 產 地：</strong>${escapeHtml(data.origin)}</div>` : '',
-        ...activeCustomFields.map(cf => {
-          const prefix = cf.label ? `<strong>${escapeHtml(cf.label)}：</strong>` : '';
-          return `<div style="word-break:break-word; margin-bottom:0.4mm;">${prefix}${escapeHtml(cf.value)}</div>`;
-        })
-      ].filter(Boolean).join('');
-
-      wrapper.innerHTML = `
-        <!-- 上半部：左欄核心法規資訊 + 右欄 1:1 正方形 QR Code -->
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:3mm; border-bottom:1px solid #0f172a; padding-bottom:2mm;">
-          <div style="flex:1; min-width:0; font-size:9.2pt; line-height:1.38;">
-            ${topLinesHtml || '<div style="color:#94a3b8; font-size:8.5pt;">(未勾選上方文字欄位)</div>'}
-          </div>
-
-          <!-- 右上角固定 1:1 正方形 QR Code 區塊 -->
-          <div style="display:flex; flex-direction:column; align-items:center; flex-shrink:0; width:28mm;">
-            <div id="${uniqueDomId}" class="label-qr-square"></div>
-            ${vis.sku ? `
-              <div style="margin-top:1mm; font-family:monospace; font-size:8pt; font-weight:800; text-align:center; line-height:1.15; word-break:break-all;">
-                料號:${escapeHtml(data.sku || '-')}
-              </div>
-            ` : ''}
-            ${vis.company && data.company ? `<div style="font-size:7.5pt; font-weight:700; color:#334155; text-align:center;">[${escapeHtml(data.company)}]</div>` : ''}
-          </div>
-        </div>
-
-        <!-- 下半部：廠商、銷售商、產地、自訂額外欄位與備註 -->
-        <div style="font-size:8.3pt; line-height:1.36; flex:1; display:flex; flex-direction:column; justify-content:space-between; padding-top:1.5mm; overflow:hidden;">
-          <div>
-            ${bottomLinesHtml}
-          </div>
-          ${vis.remark && data.remark ? `
-            <div style="border-top:1px dashed #64748b; padding-top:1.2mm; margin-top:1mm; font-size:7.8pt; font-weight:600;">
-              <strong>備　　註：</strong>${escapeHtml(data.remark)}
-            </div>
-          ` : ''}
-        </div>
-      `;
-
-      // 使用高解析度正方形繪製 QRCode (256x256 像素塞入 26x26mm 框，確保絕對正方形與高清晰度)
-      setTimeout(() => {
-        const qrTarget = document.getElementById(uniqueDomId);
-        if (qrTarget && typeof QRCode !== 'undefined') {
-          qrTarget.innerHTML = '';
-          new QRCode(qrTarget, {
-            text: data.qrPayload || 'EMPTY',
-            width: 256,
-            height: 256,
-            colorDark: '#000000',
-            colorLight: '#ffffff',
-            correctLevel: QRCode.CorrectLevel.M
-          });
-        }
-      }, 0);
-
-      return wrapper;
-    }
-
-    // 依手機/視窗可用寬度自動等比例縮放 10x10cm 預覽框，確保完整置中不裁切
-    function adjustLabelPreviewScale() {
-      const viewport = document.getElementById('labelPreviewViewport');
-      const scaler = document.getElementById('labelPreviewScaler');
-      const mount = document.getElementById('labelPreviewMount');
-      if (!viewport || !scaler || !mount) return;
-      const sheet = mount.querySelector('.label-sheet-10x10');
-      if (!sheet) return;
-
-      // 先重設縮放以取得真實 100mm 像素寬高
-      scaler.style.transform = 'scale(1)';
-      viewport.style.height = '';
-
-      const availableWidth = viewport.clientWidth - 8;
-      const sheetWidth = sheet.offsetWidth;
-      const sheetHeight = sheet.offsetHeight;
-
-      if (availableWidth > 0 && sheetWidth > availableWidth) {
-        const scale = availableWidth / sheetWidth;
-        scaler.style.transform = `scale(${scale.toFixed(4)})`;
-        viewport.style.height = `${Math.ceil(sheetHeight * scale) + 8}px`;
-      } else {
-        scaler.style.transform = 'scale(1)';
-        viewport.style.height = `${sheetHeight + 8}px`;
-      }
-    }
-
-    window.addEventListener('resize', () => {
-      const modal = document.getElementById('labelStudioModal');
-      if (modal && !modal.classList.contains('hidden')) {
-        adjustLabelPreviewScale();
-      }
-    });
-
-    function renderLabelPreview() {
-      const data = getCurrentLabelFormData();
-      const payloadEl = document.getElementById('lblQrPayloadPreview');
-      if (payloadEl) payloadEl.innerText = data.qrPayload;
-
-      const mount = document.getElementById('labelPreviewMount');
-      if (!mount) return;
-      mount.innerHTML = '';
-      const el = createLabel10x10Element(data, 'previewQrCanvasBox');
-      mount.appendChild(el);
-      requestAnimationFrame(() => adjustLabelPreviewScale());
-    }
-
-    function addCurrentLabelToQueue() {
-      const data = getCurrentLabelFormData();
-      if (!data.sku && !data.name) {
-        alert('請至少填寫「產品編號」或「品名」再加入佇列！');
-        return;
-      }
-      const copies = Math.max(1, Math.min(50, parseInt(document.getElementById('lblCopyCount')?.value || '1', 10)));
-      labelPrintQueue.push({ data, copies });
-      renderLabelQueueUI();
-    }
-
-    function removeLabelQueueItem(idx) {
-      labelPrintQueue.splice(idx, 1);
-      renderLabelQueueUI();
-    }
-
-    function clearLabelQueue() {
-      labelPrintQueue = [];
-      renderLabelQueueUI();
-    }
-
-    function renderLabelQueueUI() {
-      const listEl = document.getElementById('labelQueueList');
-      const countEl = document.getElementById('labelQueueCount');
-      const btnCountEl = document.getElementById('printQueueBtnCount');
-      const printBtn = document.getElementById('printQueueBtn');
-
-      const totalSheets = labelPrintQueue.reduce((sum, entry) => sum + entry.copies, 0);
-      if (countEl) countEl.innerText = totalSheets;
-      if (btnCountEl) btnCountEl.innerText = totalSheets;
-      if (printBtn) printBtn.disabled = totalSheets === 0;
-
-      if (!listEl) return;
-      if (labelPrintQueue.length === 0) {
-        listEl.innerHTML = `<div class="text-slate-400 py-2 text-center">尚無加入佇列的標籤，可直接點擊右側「立即列印此張」或先加入多張批量列印</div>`;
-        return;
-      }
-
-      listEl.innerHTML = labelPrintQueue.map((entry, idx) => `
-        <div class="py-1.5 px-1 flex items-center justify-between gap-2">
-          <div class="truncate">
-            <span class="font-mono font-bold text-slate-800">[${escapeHtml(entry.data.sku || '無編號')}]</span>
-            <span class="font-semibold text-slate-700">${escapeHtml(entry.data.name || '')}</span>
-            <span class="text-slate-400 font-mono">(${escapeHtml(entry.data.batchNo || '無批號')})</span>
-          </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <span class="bg-purple-100 text-purple-800 font-bold px-1.5 py-0.5 rounded">${entry.copies} 張</span>
-            <button type="button" onclick="removeLabelQueueItem(${idx})" class="text-rose-500 hover:text-rose-700"><i class="fa-solid fa-xmark"></i></button>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    function executePrintLabels(itemsWithCopies) {
-      if (!isCurrentUserVerifiedAdmin()) {
-        alert('權限不足！只有管理員可執行列印作業。');
-        return;
-      }
-      const printContainer = document.getElementById('labelPrintContainer');
-      if (!printContainer) return;
-      printContainer.innerHTML = '';
-
-      let seq = 0;
-      const summaryNames = [];
-      itemsWithCopies.forEach(entry => {
-        summaryNames.push(`${entry.data.sku || entry.data.name}×${entry.copies}`);
-        for (let c = 0; c < entry.copies; c++) {
-          seq++;
-          const pageDiv = document.createElement('div');
-          pageDiv.className = 'label-print-page';
-          const labelEl = createLabel10x10Element(entry.data, `printQrBox_${seq}`);
-          pageDiv.appendChild(labelEl);
-          printContainer.appendChild(pageDiv);
-        }
-      });
-
-      recordAuditLog(null, '列印 10×10cm 出貨標籤', `列印共 ${seq} 張標籤 (${summaryNames.join(', ')})`);
-
-      // 等待 QR Code Canvas 繪製完成後觸發瀏覽器列印
-      setTimeout(() => {
-        document.body.classList.add('printing-labels');
-        window.print();
-        setTimeout(() => {
-          document.body.classList.remove('printing-labels');
-        }, 500);
-      }, 250);
-    }
-
-    function printSingleCurrentLabel() {
-      const data = getCurrentLabelFormData();
-      if (!data.sku && !data.name) {
-        alert('請先填寫產品編號或品名！');
-        return;
-      }
-      executePrintLabels([{ data, copies: 1 }]);
-    }
-
-    function printLabelQueue() {
-      if (labelPrintQueue.length === 0) return;
-      executePrintLabels(labelPrintQueue);
-    }
-
-    function closeBarcodeScanner() {
-      document.getElementById('barcodeScannerModal').classList.add('hidden');
-      if (html5QrScanner) {
-        html5QrScanner.stop().then(() => {
-          try { html5QrScanner.clear(); } catch (e) {}
-        }).catch(() => {
-          try { html5QrScanner.clear(); } catch (e) {}
-        });
-      }
-    }
-
     // 現場新增盤點品項視窗控制
     function openAddItemModal() {
       if (isGlobalLocked) {
@@ -3682,7 +2799,7 @@
         return;
       }
       if (currentRole === 'qc') {
-        alert('品管人員模式無法新增品項，請切換為倉管、採購或管理員。');
+        alert('品管人員模式無法新增品項，請切換為採購或管理員。');
         return;
       }
 
@@ -3707,9 +2824,7 @@
       document.getElementById('newItemBatch').value = '';
       document.getElementById('newItemExp').value = '';
       document.getElementById('newItemLocation').value = '';
-      document.getElementById('newItemIntactQty').value = '0';
       document.getElementById('newItemLooseLocation').value = '';
-      document.getElementById('newItemLooseQty').value = '0';
       document.getElementById('newItemUnit').value = 'KG';
 
       document.getElementById('addItemModal').classList.remove('hidden');
@@ -3734,13 +2849,13 @@
       const expDate = normalizeDateString(document.getElementById('newItemExp').value) || '';
       const location = (document.getElementById('newItemLocation').value || '').trim();
       const looseLocation = (document.getElementById('newItemLooseLocation').value || '').trim();
-      const intactQty = round4(parseFloat(document.getElementById('newItemIntactQty').value) || 0);
-      const looseQty = round4(parseFloat(document.getElementById('newItemLooseQty').value) || 0);
-      const warehouseTotal = round4(intactQty + looseQty);
+      // 現場新增品項不再填寫完整貨／散貨數量，兩項固定為 0
+      const intactQty = 0;
+      const looseQty = 0;
+      const countedTotal = 0;
       const unit = (document.getElementById('newItemUnit').value || 'KG').trim() || 'KG';
 
       const generatedId = 'item_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
-      const isWarehouseSubmit = currentRole === 'warehouse';
 
       const newItem = {
         id: generatedId,
@@ -3753,14 +2868,11 @@
         systemQty: 0,
         intactQty: intactQty,
         looseQty: looseQty,
-        actualQty: warehouseTotal,
+        actualQty: countedTotal,
         officialActualQty: null,
         unit: unit,
         batchNo: batchNo,
         expDate: expDate,
-        warehouseCompleted: isWarehouseSubmit,
-        warehouseAuditor: isWarehouseSubmit ? selectedAuditor : '',
-        warehouseTime: isWarehouseSubmit ? new Date().toLocaleString('zh-TW') : '',
         pkgIntact: '是',
         hasLooseStock: looseQty > 0 ? '是' : '否',
         qualityCheck: '是',
@@ -3774,7 +2886,7 @@
       };
 
       db.ref(`inventory_items/${generatedId}`).set(newItem);
-      recordAuditLog(newItem, '現場新增盤點品項', `補登品項 [${sku || '無編號'}] ${name}，數量 ${warehouseTotal} ${unit}`);
+      recordAuditLog(newItem, '現場新增盤點品項', `補登品項 [${sku || '無編號'}] ${name}，數量 ${countedTotal} ${unit}`);
       closeAddItemModal();
     }
 
@@ -3982,9 +3094,6 @@
           unit: unitVal,
           batchNo: batchVal,
           expDate: expDateStr,
-          warehouseCompleted: false,
-          warehouseAuditor: '',
-          warehouseTime: '',
           pkgIntact: '是',
           hasLooseStock: '否',
           qualityCheck: '是',
@@ -4103,11 +3212,6 @@
         categories.map(c => `<option value="${escapeHtml(c)}" ${c === currentCatFilter ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
 
       const roleFormatInfo = {
-        warehouse: {
-          label: '倉管人員專屬報表',
-          badgeClass: 'bg-emerald-100 text-emerald-800',
-          cols: '產品編號、產品品名、類別、所屬公司、產品批號、有效日期、完整貨儲存地點、散貨儲存地點、完整貨數量、散貨數量、倉管初盤總數、單位、初盤狀態、初盤人員、初盤時間'
-        },
         qc: {
           label: '品管人員專屬報表',
           badgeClass: 'bg-indigo-100 text-indigo-800',
@@ -4116,12 +3220,12 @@
         buyer: {
           label: '採購人員專屬報表',
           badgeClass: 'bg-amber-100 text-amber-800',
-          cols: '產品編號、產品品名、類別、所屬公司、產品批號、有效日期、完整貨儲存地點、散貨儲存地點、帳面數量、倉管初盤總數、正式實盤數量、盤差、單位、採購覆核說明、已盤點(採購鎖定)'
+          cols: '產品編號、產品品名、類別、所屬公司、產品批號、有效日期、完整貨儲存地點、散貨儲存地點、帳面數量、完整貨數量、散貨數量、正式實盤數量、盤差、單位、採購覆核說明、已盤點(採購鎖定)（正式實盤數量為算式計算後寫入的結果）'
         },
         admin: {
           label: '管理員完整盤點總表',
           badgeClass: 'bg-purple-100 text-purple-800',
-          cols: '包含上述所有部門（倉管初盤 + 品管檢查 + 採購正式實盤與鎖定）完整欄位'
+          cols: '包含上述所有部門（品管檢查 + 採購盤點與鎖定）完整欄位；正式實盤數量為算式計算後寫入的結果'
         }
       };
 
@@ -4198,37 +3302,7 @@
       let rows = [];
       let roleFilePrefix = '盤點報表';
 
-      if (currentRole === 'warehouse') {
-        roleFilePrefix = '倉管初盤報表';
-        headers = [
-          '產品編號', '產品品名', '類別', '所屬公司', '產品批號', '有效日期',
-          '完整貨儲存地點', '散貨儲存地點', '完整貨數量', '散貨數量', '倉管初盤總數', '單位',
-          '初盤狀態', '初盤人員', '初盤時間'
-        ];
-        rows = items.map(item => {
-          const intactQty = getIntactQty(item);
-          const looseQty = getLooseQty(item);
-          const warehouseTotal = getWarehouseTotalQty(item);
-          const expStr = normalizeDateString(item.expDate) || item.expDate || '';
-          return [
-            String(item.sku || ''),
-            String(item.name || ''),
-            String(item.category || ''),
-            String(item.company || ''),
-            String(item.batchNo || ''),
-            String(expStr),
-            String(item.location || ''),
-            String(item.looseLocation || ''),
-            intactQty,
-            looseQty,
-            warehouseTotal,
-            String(item.unit || ''),
-            item.warehouseCompleted ? '已初盤' : '待初盤',
-            String(item.warehouseAuditor || ''),
-            String(item.warehouseTime || '')
-          ];
-        });
-      } else if (currentRole === 'qc') {
+      if (currentRole === 'qc') {
         roleFilePrefix = '品管檢查報表';
         headers = [
           '產品編號', '產品品名', '類別', '所屬公司', '產品批號', '有效日期',
@@ -4263,11 +3337,12 @@
         roleFilePrefix = '採購盤點報表';
         headers = [
           '產品編號', '產品品名', '類別', '所屬公司', '產品批號', '有效日期',
-          '完整貨儲存地點', '散貨儲存地點', '帳面數量', '倉管初盤總數', '正式實盤數量', '盤差', '單位',
+          '完整貨儲存地點', '散貨儲存地點', '帳面數量', '完整貨數量', '散貨數量', '正式實盤數量', '盤差', '單位',
           '採購覆核說明', '已盤點(採購鎖定)'
         ];
         rows = items.map(item => {
-          const warehouseTotal = getWarehouseTotalQty(item);
+          const intactQty = getIntactQty(item);
+          const looseQty = getLooseQty(item);
           const finalActual = getFinalActualQty(item);
           const diff = calcDiscrepancy(finalActual, item.systemQty);
           const expStr = normalizeDateString(item.expDate) || item.expDate || '';
@@ -4280,35 +3355,37 @@
             String(expStr),
             String(item.location || ''),
             String(item.looseLocation || ''),
-            Number(item.systemQty ?? 0),
-            warehouseTotal,
+            round4(item.systemQty ?? 0),
+            intactQty,
+            looseQty,
             finalActual,
             diff,
             String(item.unit || ''),
             String(item.buyerNote || ''),
-            item.lockedByBuyer ? '已盤點(已鎖定)' : '待鎖定'
+            item.lockedByBuyer ? '是' : '否'
           ];
         });
       } else {
-        roleFilePrefix = '管理員完整盤點總表';
+        roleFilePrefix = '年度庫存盤點總表';
         headers = [
           '產品編號', '產品品名', '類別', '所屬公司', '產品批號', '有效日期',
-          '完整貨儲存地點', '散貨儲存地點', '帳面數量', '完整貨數量', '散貨數量', '倉管初盤總數', '正式實盤數量', '盤差', '單位',
-          '初盤狀態', '初盤人員', '初盤時間',
-          '包裝是否完好', '是否有散貨', '品質(包裝樣式/顏色/風味/流動性)正常', '採購覆核說明',
-          '已盤點(採購鎖定)', '品管檢查狀態', '整體品質性狀', '異常處置方式', '品管備註',
-          '品管檢查人員', '品管檢查時間', '是否有照片'
+          '完整貨儲存地點', '散貨儲存地點',
+          '帳面數量', '完整貨數量', '散貨數量', '正式實盤數量', '盤差', '單位',
+          '包裝是否完好', '是否有散貨', '品質(包裝樣式/顏色/風味/流動性)正常',
+          '品管檢查狀態', '整體品質性狀', '異常處置方式', '品管檢查人員', '品管檢查時間', '品管備註', '是否有照片',
+          '採購覆核說明', '已盤點(採購鎖定)'
         ];
         if (includeLogs) headers.push('變更紀錄次數');
 
         rows = items.map(item => {
           const intactQty = getIntactQty(item);
           const looseQty = getLooseQty(item);
-          const warehouseTotal = getWarehouseTotalQty(item);
           const finalActual = getFinalActualQty(item);
           const diff = calcDiscrepancy(finalActual, item.systemQty);
           const expStr = normalizeDateString(item.expDate) || item.expDate || '';
-          const rowArr = [
+          const logCount = logCountByItem[item.id] || 0;
+
+          const rowCols = [
             String(item.sku || ''),
             String(item.name || ''),
             String(item.category || ''),
@@ -4317,320 +3394,74 @@
             String(expStr),
             String(item.location || ''),
             String(item.looseLocation || ''),
-            Number(item.systemQty ?? 0),
+            round4(item.systemQty ?? 0),
             intactQty,
             looseQty,
-            warehouseTotal,
             finalActual,
             diff,
             String(item.unit || ''),
-            item.warehouseCompleted ? '已初盤' : '待初盤',
-            String(item.warehouseAuditor || ''),
-            String(item.warehouseTime || ''),
             String(item.pkgIntact || '未判定'),
             String(item.hasLooseStock || '未判定'),
             String(item.qualityCheck || '未判定'),
-            String(item.buyerNote || ''),
-            item.lockedByBuyer ? '已盤點(已鎖定)' : '待鎖定',
             item.audited ? '已檢查' : '待檢查',
             item.condition === 'normal' ? '正常' : item.condition === 'abnormal' ? '異常' : '未判定',
             String(item.abnormalAction || ''),
-            String(item.note || ''),
             String(item.auditor || ''),
             String(item.auditTime || ''),
-            item.photo ? '是' : '否'
+            String(item.note || ''),
+            item.photo ? '是' : '否',
+            String(item.buyerNote || ''),
+            item.lockedByBuyer ? '是' : '否'
           ];
-          if (includeLogs) {
-            rowArr.push(logCountByItem[item.id] || 0);
-          }
-          return rowArr;
+          if (includeLogs) rowCols.push(logCount);
+          return rowCols;
         });
       }
 
       const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
-      // 強制將「產品編號 (第0欄)」與「產品批號 (第4欄)」設為文字格式 '@'，避免前導 0 遺失
+      // 強制將「產品編號 (第0欄)」、「產品批號 (第4欄)」、「有效日期 (第5欄)」設為文字格式 '@'，保留補零
+      const textColIndices = [0, 4, 5];
       for (let r = 1; r <= rows.length; r++) {
-        [0, 4].forEach(c => {
-          const cellAddr = XLSX.utils.encode_cell({ r, c });
-          if (ws[cellAddr]) {
-            ws[cellAddr].t = 's';
-            ws[cellAddr].z = '@';
+        textColIndices.forEach(c => {
+          const cellRef = XLSX.utils.encode_cell({ r, c });
+          if (ws[cellRef]) {
+            ws[cellRef].t = 's';
+            ws[cellRef].z = '@';
           }
         });
       }
-
-      ws['!cols'] = headers.map((h, idx) => {
-        if (idx === 1) return { wch: 28 };
-        if (idx === 0 || idx === 4 || idx === 6 || idx === 7) return { wch: 16 };
-        return { wch: Math.max(12, h.length * 2 + 2) };
-      });
+      ws['!cols'] = headers.map((h, idx) => ({ wch: idx === 1 ? 26 : (idx === 0 || idx === 4 ? 16 : 14) }));
 
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, '盤點報表');
+      XLSX.utils.book_append_sheet(wb, ws, roleFilePrefix.slice(0, 31));
 
       const compTag = selectedComp === 'all' ? '全部公司' : selectedComp;
       const catTag = selectedCat === 'all' ? '全部類別' : selectedCat;
-      const dateTag = new Date().toISOString().slice(0, 10);
-      const fileName = `${roleFilePrefix}_${compTag}_${catTag}_${dateTag}.xlsx`;
+      XLSX.writeFile(wb, `${roleFilePrefix}_${compTag}_${catTag}_${new Date().toISOString().slice(0,10)}.xlsx`);
 
-      XLSX.writeFile(wb, fileName);
-      recordAuditLog(null, '匯出盤點報表 (.xlsx)', `匯出「${roleFilePrefix}」(${compTag} / ${catTag})，共 ${items.length} 筆`);
+      recordAuditLog(null, '匯出盤點報表', `格式：${roleFilePrefix} (.xlsx) / 篩選：${compTag} · ${catTag} (共 ${items.length} 筆)`);
       closeExportModal();
     }
 
-    // 下載原生 Excel (.xlsx) 標準範例檔，產品編號與批號強制設定為文字格式以保留開頭 0
+    // 下載標準匯入範例檔 (.xlsx，產品編號與批號設為文字格式以保留開頭補零)
     function downloadSampleExcel() {
       const headers = ['產品編號', '產品品名', '產品批號', '有效日期', '數量', '單位', '倉庫', '所屬公司', '類別'];
-      const sampleRows = [
-        ['0012005', '特級冷壓橄欖油 (5L)', 'LOT-20260401', '2027-04-01', 120, '桶', '1F成品區', '佳津貿易', '成品'],
-        ['0023008', '有機非基改黃豆 (25kg)', 'B-99023', '2026-10-15', 45, '袋', '1F原料區', '宸品食品', '原料'],
-        ['0058012', '食品級立式夾鏈袋 (100入)', 'PKG-8821', '', 300, '包', '2F倉庫(前)(E區)', '佳津貿易', '包材']
+      const rows = [
+        ['0099008', '香草酒香料', 'BF1100106', '2028-11-05', 4, 'KG', '081', '佳津', '原料'],
+        ['0012002', '鋁箔立袋(500g)', '202603', '2029-12-31', 1200, 'PCS', '1F倉庫(前)', '總公司', '包材']
       ];
-
-      const ws = XLSX.utils.aoa_to_sheet([headers, ...sampleRows]);
-      for (let r = 1; r <= sampleRows.length; r++) {
-        [0, 2, 3].forEach(c => {
-          const cellAddr = XLSX.utils.encode_cell({ r, c });
-          if (ws[cellAddr]) {
-            ws[cellAddr].t = 's';
-            ws[cellAddr].z = '@';
-          }
-        });
-      }
-      ws['!cols'] = [
-        { wch: 14 }, { wch: 28 }, { wch: 16 }, { wch: 14 },
-        { wch: 10 }, { wch: 8 }, { wch: 18 }, { wch: 14 }, { wch: 10 }
-      ];
-
+      const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+      [0, 2, 3].forEach(c => {
+        for (let r = 1; r <= rows.length; r++) {
+          const cellRef = XLSX.utils.encode_cell({ r, c });
+          if (ws[cellRef]) { ws[cellRef].t = 's'; ws[cellRef].z = '@'; }
+        }
+      });
+      ws['!cols'] = [{ wch: 14 }, { wch: 24 }, { wch: 16 }, { wch: 14 }, { wch: 10 }, { wch: 8 }, { wch: 14 }, { wch: 12 }, { wch: 10 }];
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, '庫存主檔範例');
-      XLSX.writeFile(wb, '盤點庫存主檔匯入範例.xlsx');
+      XLSX.utils.book_append_sheet(wb, ws, '盤點主檔匯入範例');
+      XLSX.writeFile(wb, '盤點主檔匯入範例.xlsx');
     }
   </script>
-
-  <!-- 管理員專用：10×10 cm 正方形 QR Code 出貨標籤產生與列印工作室 Modal -->
-  <div id="labelStudioModal" class="fixed inset-0 bg-black/75 z-50 hidden flex items-center justify-center p-2 sm:p-4">
-    <div class="bg-white rounded-xl max-w-5xl w-full max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
-      <div class="flex justify-between items-center px-4 py-3 bg-purple-950 text-white shrink-0">
-        <div class="flex items-center gap-2">
-          <i class="fa-solid fa-qrcode text-amber-400 text-lg"></i>
-          <div>
-            <h3 class="font-bold text-sm sm:text-base leading-tight">管理員專用：10×10 cm 正方形 QR Code 出貨標籤系統</h3>
-            <p class="text-[11px] text-purple-200">自動生成結構化正方形 QR Code（含產品編號、批號、有效日期）供現場掃碼盤點</p>
-          </div>
-        </div>
-        <button type="button" onclick="closeLabelStudioModal()" class="text-white/70 hover:text-white p-1"><i class="fa-solid fa-xmark text-xl"></i></button>
-      </div>
-
-      <div class="flex-1 overflow-y-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 bg-slate-100">
-        <!-- 左側：標籤資料輸入表單 (7欄) -->
-        <div class="lg:col-span-7 space-y-3">
-          <!-- 快速帶入現有庫存品項 -->
-          <div class="bg-white p-3 rounded-xl border border-purple-200 shadow-sm space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <label class="text-xs font-bold text-purple-900"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>從現有庫存主檔帶入資料：</label>
-              <button type="button" onclick="loadSampleLabelPreset()" class="text-[11px] text-indigo-600 hover:text-indigo-800 font-semibold underline">帶入「紅藜麥」範例</button>
-            </div>
-            <select id="labelInventorySelect" onchange="handleLabelInventorySelect(this.value)" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-slate-50 font-medium text-slate-800 focus:ring-1 focus:ring-purple-500 focus:outline-none">
-              <option value="">-- 選擇現有庫存品項自動帶入 --</option>
-            </select>
-          </div>
-
-          <!-- 標籤欄位明細 -->
-          <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm space-y-2.5 text-xs">
-            <div class="font-bold text-slate-800 border-b pb-1.5 flex items-center justify-between">
-              <span><i class="fa-solid fa-pen-to-square text-purple-600 mr-1"></i>標籤內容編輯 (即時預覽同步)</span>
-              <span class="text-[10px] text-slate-400 font-normal">尺寸規格：100mm × 100mm (10×10 cm)</span>
-            </div>
-
-            <!-- 勾選控制：自選標籤上要列印顯示的項目 -->
-            <div class="bg-slate-50 border border-slate-200 rounded-lg p-2 space-y-1.5">
-              <div class="flex items-center justify-between">
-                <span class="text-[11px] font-bold text-slate-700"><i class="fa-solid fa-list-check text-purple-600 mr-1"></i>勾選標籤上要列印顯示的項目：</span>
-                <div class="flex items-center gap-2 text-[10px]">
-                  <button type="button" onclick="toggleAllLabelFields(true)" class="text-indigo-600 hover:underline font-bold">全選</button>
-                  <span class="text-slate-300">|</span>
-                  <button type="button" onclick="toggleAllLabelFields(false)" class="text-slate-600 hover:underline font-semibold">僅留必填</button>
-                </div>
-              </div>
-              <div class="grid grid-cols-3 sm:grid-cols-5 gap-x-2 gap-y-1 text-[11px] text-slate-700">
-                <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="chkShow_name" checked onchange="renderLabelPreview()" class="rounded text-purple-600"> 品名</label>
-                <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="chkShow_ingredient" checked onchange="renderLabelPreview()" class="rounded text-purple-600"> 成分</label>
-                <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="chkShow_weight" checked onchange="renderLabelPreview()" class="rounded text-purple-600"> 淨重</label>
-                <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="chkShow_batch" checked onchange="renderLabelPreview()" class="rounded text-purple-600"> 批號</label>
-                <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="chkShow_mfgDate" checked onchange="renderLabelPreview()" class="rounded text-purple-600"> 製造日期</label>
-                <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="chkShow_expDate" checked onchange="renderLabelPreview()" class="rounded text-purple-600"> 有效日期</label>
-                <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="chkShow_sku" checked onchange="renderLabelPreview()" class="rounded text-purple-600"> QR料號</label>
-                <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="chkShow_company" checked onchange="renderLabelPreview()" class="rounded text-purple-600"> QR公司</label>
-                <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="chkShow_manufacturer" checked onchange="renderLabelPreview()" class="rounded text-purple-600"> 製造廠商</label>
-                <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="chkShow_distributor" checked onchange="renderLabelPreview()" class="rounded text-purple-600"> 銷售商</label>
-                <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="chkShow_address" checked onchange="renderLabelPreview()" class="rounded text-purple-600"> 地址</label>
-                <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="chkShow_phone" checked onchange="renderLabelPreview()" class="rounded text-purple-600"> 電話</label>
-                <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="chkShow_origin" checked onchange="renderLabelPreview()" class="rounded text-purple-600"> 原產地</label>
-                <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="chkShow_remark" checked onchange="renderLabelPreview()" class="rounded text-purple-600"> 備註</label>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              <div>
-                <label class="block font-bold text-slate-700 mb-0.5">產品編號 (寫入QR·帶製造商) <span class="text-rose-600">*</span>：</label>
-                <input type="text" id="lblSku" oninput="handleLabelSkuChange(this.value)" placeholder="如 0099008" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-mono font-bold focus:ring-1 focus:ring-purple-500 focus:outline-none">
-              </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-0.5">產品批號 (寫入QR) <span class="text-rose-600">*</span>：</label>
-                <input type="text" id="lblBatch" oninput="renderLabelPreview()" placeholder="如 3685-260126QR" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-mono font-bold focus:ring-1 focus:ring-purple-500 focus:outline-none">
-              </div>
-              <div class="col-span-2 sm:col-span-1">
-                <label class="block font-bold text-slate-700 mb-0.5">所屬公司 (僅顯示於標籤)：</label>
-                <input type="text" id="lblCompany" oninput="renderLabelPreview()" placeholder="如 佳津" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-bold focus:ring-1 focus:ring-purple-500 focus:outline-none">
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div>
-                <label class="block font-bold text-slate-700 mb-0.5">品名 <span class="text-rose-600">*</span>：</label>
-                <input type="text" id="lblName" oninput="renderLabelPreview()" placeholder="如 紅藜麥" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-bold focus:ring-1 focus:ring-purple-500 focus:outline-none">
-              </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-0.5">成分：</label>
-                <input type="text" id="lblIngredient" oninput="renderLabelPreview()" placeholder="如 紅藜麥" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-1 focus:ring-purple-500 focus:outline-none">
-              </div>
-            </div>
-
-            <div class="grid grid-cols-3 gap-2">
-              <div>
-                <label class="block font-bold text-slate-700 mb-0.5">淨重：</label>
-                <input type="text" id="lblWeight" oninput="renderLabelPreview()" placeholder="如 25公斤" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-1 focus:ring-purple-500 focus:outline-none">
-              </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-0.5">製造日期 (YYYY/MM/DD)：</label>
-                <input type="text" id="lblMfgDate" oninput="renderLabelPreview()" placeholder="2026/01/26" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-mono focus:ring-1 focus:ring-purple-500 focus:outline-none">
-              </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-0.5">有效日期 (YYYY/MM/DD)：</label>
-                <input type="text" id="lblExpDate" oninput="renderLabelPreview()" placeholder="2029/01/26" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-mono focus:ring-1 focus:ring-purple-500 focus:outline-none">
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div>
-                <div class="flex items-center justify-between gap-1 mb-0.5">
-                  <label class="font-bold text-slate-700">製造廠商 (依代號自動帶入)：</label>
-                  <button type="button" onclick="fetchManufacturerSheetData(true)" id="mfgSyncStatusBadge" class="text-[10px] px-1.5 py-0.2 rounded-full font-bold border bg-slate-100 text-slate-600 border-slate-300 hover:opacity-80 transition" title="點擊重新同步 Google 試算表總表">
-                    <i class="fa-solid fa-rotate mr-0.5"></i>同步總表
-                  </button>
-                </div>
-                <input type="text" id="lblManufacturer" oninput="renderLabelPreview()" placeholder="輸入產品編號自動帶入或手動輸入..." class="w-full border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-1 focus:ring-purple-500 focus:outline-none">
-                <div id="mfgLookupResultHint" class="text-[10px] mt-0.5 min-h-[14px]"></div>
-              </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-0.5">銷售商全銜：</label>
-                <input type="text" id="lblDistributor" oninput="renderLabelPreview()" placeholder="如 佳津貿易股份有限公司" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-1 focus:ring-purple-500 focus:outline-none">
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <div class="sm:col-span-2">
-                <label class="block font-bold text-slate-700 mb-0.5">地址：</label>
-                <input type="text" id="lblAddress" oninput="renderLabelPreview()" placeholder="如 臺北市南港區八德路四段778號4樓" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-1 focus:ring-purple-500 focus:outline-none">
-              </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-0.5">電話：</label>
-                <input type="text" id="lblPhone" oninput="renderLabelPreview()" placeholder="如 (02)2788-6279" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-1 focus:ring-purple-500 focus:outline-none">
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <div>
-                <label class="block font-bold text-slate-700 mb-0.5">原產地：</label>
-                <input type="text" id="lblOrigin" oninput="renderLabelPreview()" placeholder="如 秘魯" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-1 focus:ring-purple-500 focus:outline-none">
-              </div>
-              <div class="sm:col-span-2">
-                <label class="block font-bold text-slate-700 mb-0.5">備註警語：</label>
-                <input type="text" id="lblRemark" oninput="renderLabelPreview()" placeholder="如 非供即食，烹煮條件依加工廠條件而訂" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 focus:ring-1 focus:ring-purple-500 focus:outline-none">
-              </div>
-            </div>
-
-            <!-- 4 組自訂額外欄位 -->
-            <div class="bg-purple-50/50 border border-purple-200 rounded-lg p-2 space-y-1.5">
-              <div class="text-[11px] font-bold text-purple-900 flex items-center justify-between">
-                <span><i class="fa-solid fa-plus-circle text-purple-600 mr-1"></i>自訂額外欄位 (最多 4 項，有填寫且勾選即顯示於標籤)：</span>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                <div class="flex items-center gap-1 bg-white p-1 rounded border border-slate-200">
-                  <input type="checkbox" id="lblCustomShow_1" checked onchange="renderLabelPreview()" class="rounded text-purple-600 shrink-0" title="勾選顯示">
-                  <input type="text" id="lblCustomKey_1" oninput="renderLabelPreview()" placeholder="欄位1名稱(如:保存條件)" class="w-24 border border-slate-200 rounded px-1.5 py-1 text-[11px] font-bold focus:outline-none">
-                  <input type="text" id="lblCustomVal_1" oninput="renderLabelPreview()" placeholder="內容(如:常溫陰涼處)" class="flex-1 min-w-0 border border-slate-200 rounded px-1.5 py-1 text-[11px] focus:outline-none">
-                </div>
-                <div class="flex items-center gap-1 bg-white p-1 rounded border border-slate-200">
-                  <input type="checkbox" id="lblCustomShow_2" checked onchange="renderLabelPreview()" class="rounded text-purple-600 shrink-0" title="勾選顯示">
-                  <input type="text" id="lblCustomKey_2" oninput="renderLabelPreview()" placeholder="欄位2名稱(如:過敏原)" class="w-24 border border-slate-200 rounded px-1.5 py-1 text-[11px] font-bold focus:outline-none">
-                  <input type="text" id="lblCustomVal_2" oninput="renderLabelPreview()" placeholder="內容" class="flex-1 min-w-0 border border-slate-200 rounded px-1.5 py-1 text-[11px] focus:outline-none">
-                </div>
-                <div class="flex items-center gap-1 bg-white p-1 rounded border border-slate-200">
-                  <input type="checkbox" id="lblCustomShow_3" checked onchange="renderLabelPreview()" class="rounded text-purple-600 shrink-0" title="勾選顯示">
-                  <input type="text" id="lblCustomKey_3" oninput="renderLabelPreview()" placeholder="欄位3名稱(如:進口商)" class="w-24 border border-slate-200 rounded px-1.5 py-1 text-[11px] font-bold focus:outline-none">
-                  <input type="text" id="lblCustomVal_3" oninput="renderLabelPreview()" placeholder="內容" class="flex-1 min-w-0 border border-slate-200 rounded px-1.5 py-1 text-[11px] focus:outline-none">
-                </div>
-                <div class="flex items-center gap-1 bg-white p-1 rounded border border-slate-200">
-                  <input type="checkbox" id="lblCustomShow_4" checked onchange="renderLabelPreview()" class="rounded text-purple-600 shrink-0" title="勾選顯示">
-                  <input type="text" id="lblCustomKey_4" oninput="renderLabelPreview()" placeholder="欄位4名稱(如:客戶名稱)" class="w-24 border border-slate-200 rounded px-1.5 py-1 text-[11px] font-bold focus:outline-none">
-                  <input type="text" id="lblCustomVal_4" oninput="renderLabelPreview()" placeholder="內容" class="flex-1 min-w-0 border border-slate-200 rounded px-1.5 py-1 text-[11px] focus:outline-none">
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 批量列印佇列控制列 -->
-          <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm space-y-2 text-xs">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="font-bold text-slate-700"><i class="fa-solid fa-layer-group text-amber-600 mr-1"></i>批量列印佇列 (<span id="labelQueueCount" class="text-purple-700 font-black">0</span> 張)：</span>
-              <div class="flex items-center gap-1.5">
-                <label class="text-slate-600">張數：</label>
-                <input type="number" id="lblCopyCount" value="1" min="1" max="50" class="w-14 border border-slate-300 rounded px-1.5 py-1 text-center font-bold">
-                <button type="button" onclick="addCurrentLabelToQueue()" class="bg-purple-700 hover:bg-purple-800 text-white px-2.5 py-1 rounded-lg font-bold transition">
-                  <i class="fa-solid fa-plus mr-1"></i>加入佇列
-                </button>
-                <button type="button" onclick="clearLabelQueue()" class="text-slate-500 hover:text-rose-600 px-2 py-1 text-[11px] underline">清空</button>
-              </div>
-            </div>
-            <div id="labelQueueList" class="max-h-28 overflow-y-auto divide-y divide-slate-100 text-[11px] text-slate-600"></div>
-          </div>
-        </div>
-
-        <!-- 右側：10×10 cm 實際尺寸即時預覽區 (5欄) -->
-        <div class="lg:col-span-5 flex flex-col items-center justify-between bg-slate-200/80 p-3 rounded-xl border border-slate-300">
-          <div class="w-full flex items-center justify-between text-xs mb-2">
-            <span class="font-bold text-slate-700"><i class="fa-solid fa-eye text-purple-700 mr-1"></i>10×10 cm 實際版面預覽</span>
-            <span class="text-[11px] bg-white px-2 py-0.5 rounded border border-slate-300 font-mono text-slate-600">QR 1:1 正方形</span>
-          </div>
-
-          <!-- 標籤實體預覽外框（手機版自動等比例縮放完整置中，避免裁切） -->
-          <div id="labelPreviewViewport" class="label-preview-viewport my-auto py-1">
-            <div id="labelPreviewScaler" class="label-preview-scaler">
-              <div id="labelPreviewMount" class="shadow-xl bg-white"></div>
-            </div>
-          </div>
-
-          <div class="w-full mt-3 space-y-2">
-            <div class="bg-white/90 border border-slate-300 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-600 font-mono break-all">
-              <span class="font-sans font-bold text-slate-700">QR 編碼內容：</span><strong id="lblQrPayloadPreview">0099008|3685-260126QR|2029-01-26</strong>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" onclick="printSingleCurrentLabel()" class="py-2 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white shadow-sm flex items-center justify-center gap-1.5 transition">
-                <i class="fa-solid fa-print"></i> 立即列印此張 (1張)
-              </button>
-              <button type="button" id="printQueueBtn" onclick="printLabelQueue()" disabled class="py-2 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-600 text-slate-950 disabled:opacity-40 shadow-sm flex items-center justify-center gap-1.5 transition">
-                <i class="fa-solid fa-print"></i> 列印全部佇列 (<span id="printQueueBtnCount">0</span>)
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 專屬 10×10 cm 列印輸出容器 (僅在 window.print() 時顯示) -->
-  <div id="labelPrintContainer" class="hidden"></div>
 </body>
 </html>
