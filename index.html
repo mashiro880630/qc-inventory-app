@@ -997,7 +997,7 @@
       firebase.auth().signInWithEmailAndPassword(email, password)
         .catch((error) => {
           console.error('登入失敗:', error);
-          errEl.innerText = '登入失敗，請確認帳號密碼，或聯絡管理員。';
+          errEl.innerText = '登入失敗，請確認帳號密碼，或聯絡管理員。(' + (error && error.code ? error.code : 'unknown') + ')';
           errEl.classList.remove('hidden');
         })
         .finally(() => {
