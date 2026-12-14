@@ -1,0 +1,55 @@
+{
+  "rules": {
+    "inventory_items": {
+      ".read": "((auth != null && auth.token.email == 'ben@champion-bio.com') || (auth != null && (auth.token.email == 'maple@champion-bio.com' || auth.token.email == 'angel@champion-bio.com' || auth.token.email == 'eva@champion-bio.com')) || (auth != null && (auth.token.email == 'amy@champion-bio.com' || auth.token.email == 'yuting@champion-bio.com')))",
+      ".write": "(auth != null && auth.token.email == 'ben@champion-bio.com')",
+      "$item": {
+        ".write": "((auth != null && auth.token.email == 'ben@champion-bio.com') || ((auth != null && (auth.token.email == 'maple@champion-bio.com' || auth.token.email == 'angel@champion-bio.com' || auth.token.email == 'eva@champion-bio.com')) && (root.child('system_settings').child('isGlobalLocked').val() != true) && !data.exists() && newData.exists()))",
+        ".validate": "newData.hasChildren([\"id\", \"sku\", \"name\", \"category\", \"location\", \"looseLocation\", \"company\", \"systemQty\", \"intactQty\", \"looseQty\", \"actualQty\", \"unit\", \"batchNo\", \"expDate\", \"pkgIntact\", \"hasLooseStock\", \"qualityCheck\", \"buyerNote\", \"lockedByBuyer\", \"audited\", \"abnormalAction\", \"note\"]) && newData.child('id').val() == $item",
+        "$field": {
+          ".write": "((auth != null && auth.token.email == 'ben@champion-bio.com') || ((auth != null && (auth.token.email == 'maple@champion-bio.com' || auth.token.email == 'angel@champion-bio.com' || auth.token.email == 'eva@champion-bio.com')) && (root.child('system_settings').child('isGlobalLocked').val() != true) && ((!data.parent().exists() && ($field == 'location' || $field == 'looseLocation' || $field == 'batchNo' || $field == 'expDate' || $field == 'buyerNote' || $field == 'officialActualQty' || $field == 'officialActualFormula' || $field == 'lockedByBuyer' || $field == 'pkgIntact' || $field == 'hasLooseStock' || $field == 'qualityCheck' || $field == 'condition' || $field == 'abnormalAction' || $field == 'note' || $field == 'photo' || $field == 'audited' || $field == 'auditor' || $field == 'auditTime' || $field == 'id' || $field == 'sku' || $field == 'name' || $field == 'category' || $field == 'company' || $field == 'systemQty' || $field == 'intactQty' || $field == 'looseQty' || $field == 'actualQty' || $field == 'unit' || $field == 'warehouseAuditor' || $field == 'warehouseCompleted' || $field == 'warehouseTime')) || (($field == 'location' || $field == 'looseLocation' || $field == 'batchNo' || $field == 'expDate' || $field == 'buyerNote' || $field == 'officialActualQty' || $field == 'officialActualFormula' || $field == 'lockedByBuyer') && ($field == 'lockedByBuyer' || data.parent().child('lockedByBuyer').val() != true)))) || ((auth != null && (auth.token.email == 'amy@champion-bio.com' || auth.token.email == 'yuting@champion-bio.com')) && (root.child('system_settings').child('isGlobalLocked').val() != true) && ($field == 'pkgIntact' || $field == 'hasLooseStock' || $field == 'qualityCheck' || $field == 'condition' || $field == 'abnormalAction' || $field == 'note' || $field == 'photo' || $field == 'audited' || $field == 'auditor' || $field == 'auditTime')))",
+          ".validate": "(($field == 'location' || $field == 'looseLocation' || $field == 'batchNo' || $field == 'expDate' || $field == 'buyerNote' || $field == 'officialActualQty' || $field == 'officialActualFormula' || $field == 'lockedByBuyer' || $field == 'pkgIntact' || $field == 'hasLooseStock' || $field == 'qualityCheck' || $field == 'condition' || $field == 'abnormalAction' || $field == 'note' || $field == 'photo' || $field == 'audited' || $field == 'auditor' || $field == 'auditTime' || $field == 'id' || $field == 'sku' || $field == 'name' || $field == 'category' || $field == 'company' || $field == 'systemQty' || $field == 'intactQty' || $field == 'looseQty' || $field == 'actualQty' || $field == 'unit' || $field == 'warehouseAuditor' || $field == 'warehouseCompleted' || $field == 'warehouseTime') && (($field != 'systemQty' && $field != 'intactQty' && $field != 'looseQty' && $field != 'actualQty' && $field != 'officialActualQty') || newData.isNumber()) && (($field != 'audited' && $field != 'lockedByBuyer' && $field != 'warehouseCompleted') || newData.isBoolean()) && ($field != 'photo' || (newData.isString() && newData.val().length < 1000000)) && ($field != 'auditor' || (auth.token.email == 'amy@champion-bio.com' && newData.val() == '小蔡') || (auth.token.email == 'yuting@champion-bio.com' && newData.val() == '小羅') || (auth.token.email == 'ben@champion-bio.com' && newData.val() == '阿哲01')) && (!(auth != null && (auth.token.email == 'maple@champion-bio.com' || auth.token.email == 'angel@champion-bio.com' || auth.token.email == 'eva@champion-bio.com')) || data.parent().exists() || ((($field != 'systemQty' && $field != 'intactQty' && $field != 'looseQty' && $field != 'actualQty') || newData.val() == 0) && (($field != 'audited' && $field != 'lockedByBuyer') || newData.val() == false) && (($field != 'pkgIntact' && $field != 'qualityCheck') || newData.val() == '是') && ($field != 'hasLooseStock' || newData.val() == '否') && (($field != 'abnormalAction' && $field != 'buyerNote' && $field != 'note') || newData.val() == '') && $field != 'condition' && $field != 'photo' && $field != 'officialActualQty' && $field != 'officialActualFormula' && $field != 'auditor' && $field != 'auditTime' && $field != 'warehouseAuditor' && $field != 'warehouseCompleted' && $field != 'warehouseTime')))"
+        }
+      }
+    },
+    "audit_logs": {
+      ".read": "((auth != null && auth.token.email == 'ben@champion-bio.com') || (auth != null && (auth.token.email == 'maple@champion-bio.com' || auth.token.email == 'angel@champion-bio.com' || auth.token.email == 'eva@champion-bio.com')) || (auth != null && (auth.token.email == 'amy@champion-bio.com' || auth.token.email == 'yuting@champion-bio.com')))",
+      ".write": "(auth != null && auth.token.email == 'ben@champion-bio.com')",
+      ".indexOn": [
+        "itemId",
+        "timestamp"
+      ],
+      "$log": {
+        ".write": "((auth != null && auth.token.email == 'ben@champion-bio.com') || (((auth != null && (auth.token.email == 'maple@champion-bio.com' || auth.token.email == 'angel@champion-bio.com' || auth.token.email == 'eva@champion-bio.com')) || (auth != null && (auth.token.email == 'amy@champion-bio.com' || auth.token.email == 'yuting@champion-bio.com'))) && !data.exists() && newData.exists()))",
+        ".validate": "(newData.hasChildren([\"timestamp\", \"timeStr\", \"operator\", \"role\", \"itemId\", \"sku\", \"itemName\", \"action\", \"detail\"]) && newData.child('timestamp').isNumber() && ((auth.token.email == 'maple@champion-bio.com' && newData.child('operator').val() == '筱樺' && newData.child('role').val() == 'buyer') || (auth.token.email == 'angel@champion-bio.com' && newData.child('operator').val() == 'Angel' && newData.child('role').val() == 'buyer') || (auth.token.email == 'eva@champion-bio.com' && newData.child('operator').val() == 'Eva' && newData.child('role').val() == 'buyer') || (auth.token.email == 'amy@champion-bio.com' && newData.child('operator').val() == '小蔡' && newData.child('role').val() == 'qc') || (auth.token.email == 'yuting@champion-bio.com' && newData.child('operator').val() == '小羅' && newData.child('role').val() == 'qc') || (auth.token.email == 'ben@champion-bio.com' && newData.child('operator').val() == '阿哲01' && (newData.child('role').val() == 'admin' || newData.child('role').val() == 'qc' || newData.child('role').val() == 'buyer'))))",
+        "timestamp": {},
+        "timeStr": {},
+        "operator": {},
+        "role": {},
+        "itemId": {},
+        "sku": {},
+        "itemName": {},
+        "action": {},
+        "detail": {},
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "personnel_list": {
+      ".read": "((auth != null && auth.token.email == 'ben@champion-bio.com') || (auth != null && (auth.token.email == 'maple@champion-bio.com' || auth.token.email == 'angel@champion-bio.com' || auth.token.email == 'eva@champion-bio.com')) || (auth != null && (auth.token.email == 'amy@champion-bio.com' || auth.token.email == 'yuting@champion-bio.com')))",
+      ".write": "(auth != null && auth.token.email == 'ben@champion-bio.com')"
+    },
+    "system_settings": {
+      "isGlobalLocked": {
+        ".read": "((auth != null && auth.token.email == 'ben@champion-bio.com') || (auth != null && (auth.token.email == 'maple@champion-bio.com' || auth.token.email == 'angel@champion-bio.com' || auth.token.email == 'eva@champion-bio.com')) || (auth != null && (auth.token.email == 'amy@champion-bio.com' || auth.token.email == 'yuting@champion-bio.com')))",
+        ".write": "(auth != null && auth.token.email == 'ben@champion-bio.com')",
+        ".validate": "newData.isBoolean()"
+      },
+      "passwords": {
+        ".read": false,
+        ".write": false
+      }
+    }
+  }
+}
