@@ -83,7 +83,7 @@
               </button>
               <button type="button" onclick="closeAdminMenu(); openPersonnelModal();" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2.5 font-semibold text-slate-700 transition">
                 <span class="w-5 text-center text-teal-600"><i class="fa-solid fa-user-gear"></i></span>
-                <span>人員與密碼管理</span>
+                <span>操作人員管理</span>
               </button>
               <div class="my-1 border-t border-slate-100"></div>
               <button type="button" id="globalLockBtn" onclick="closeAdminMenu(); toggleGlobalLock();" class="w-full px-3 py-2 text-left hover:bg-amber-50 flex items-center gap-2.5 font-bold text-amber-700 transition">
@@ -113,11 +113,11 @@
         <span><i class="fa-solid fa-lock mr-1.5"></i> 【系統已全域鎖定】管理員已封存盤點資料，所有輸入與修改功能均已停用 (唯讀模式)。</span>
       </div>
 
-      <!-- 盤點人員選擇列 (選擇後自動連動對應權限頁面與密碼驗證) -->
+      <!-- 操作人員由登入帳號自動決定，不可切換成其他人 -->
       <div class="bg-white rounded-xl shadow-sm p-3 mb-3 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 w-full sm:w-auto">
           <label class="text-xs font-bold text-slate-600 shrink-0"><i class="fa-solid fa-clipboard-user text-indigo-600 mr-1"></i>當前操作人員：</label>
-          <select id="auditorSelect" onchange="handleAuditorChange(this.value)" class="bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 block w-full p-2 font-medium">
+          <select id="auditorSelect" onchange="handleAuditorChange(this.value)" disabled title="操作人員由登入帳號決定" class="bg-slate-100 border border-slate-300 text-slate-800 text-sm rounded-lg block w-full p-2 font-medium cursor-not-allowed">
           </select>
         </div>
         <div class="text-xs text-slate-500 flex items-center gap-2">
@@ -423,11 +423,11 @@
     </div>
   </div>
 
-  <!-- 人員、權限與密碼管理 Modal -->
+  <!-- 操作人員管理 Modal -->
   <div id="personnelModal" class="fixed inset-0 bg-black/50 z-40 hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-xl max-w-md w-full p-4 shadow-xl max-h-[92vh] overflow-y-auto">
       <div class="flex justify-between items-center border-b pb-2 mb-3">
-        <h3 class="font-bold text-slate-800 text-base"><i class="fa-solid fa-users-gear text-indigo-600 mr-1.5"></i>操作人員與密碼管理</h3>
+        <h3 class="font-bold text-slate-800 text-base"><i class="fa-solid fa-users-gear text-indigo-600 mr-1.5"></i>操作人員管理</h3>
         <button onclick="closePersonnelModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
       <div class="flex gap-2 mb-2">
@@ -439,31 +439,9 @@
         </select>
         <button onclick="addPersonnel()" class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-indigo-700 shrink-0">新增</button>
       </div>
-      <p class="text-[11px] text-slate-500 mb-2"><i class="fa-solid fa-arrows-up-down mr-1 text-indigo-600"></i>點擊右側上下箭頭可調整選單排序（新裝置首次進入將預設首位品管人員）</p>
+      <p class="text-[11px] text-slate-500 mb-2"><i class="fa-solid fa-arrows-up-down mr-1 text-indigo-600"></i>操作人員與頁面權限由登入帳號自動決定（採購只能用採購頁面、品管只能用品管頁面、管理員可切換全部頁面），不再需要部門通行密碼。此名單僅供顯示與紀錄；新增登入人員時，仍需建立 Firebase 帳號、加入資料庫白名單，並在程式的帳號對照表加入該 email。</p>
       <div id="personnelList" class="max-h-48 overflow-y-auto divide-y divide-slate-200/70 border rounded-lg p-2 bg-slate-50"></div>
 
-      <!-- 系統通行密碼設定區塊 -->
-      <div class="mt-4 pt-3 border-t border-slate-200 space-y-2.5 text-xs">
-        <div class="font-bold text-slate-800 flex items-center gap-1.5">
-          <i class="fa-solid fa-key text-amber-600"></i> 部門通行密碼設定
-        </div>
-        <p class="text-[10px] text-slate-500">密碼只存放於 Firebase <span class="font-mono">system_settings/passwords</span>，本原始碼不含預設密碼。首次使用請先於 Firebase 控制台建立此路徑。</p>
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label class="block text-[11px] font-bold text-amber-800 mb-1">採購人員通行密碼：</label>
-            <input type="text" id="settingBuyerPin" placeholder="由 Firebase 設定" class="w-full border border-amber-300 bg-amber-50/40 rounded-lg px-2.5 py-1.5 font-mono font-bold text-slate-800 focus:ring-1 focus:ring-amber-500 focus:outline-none">
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold text-purple-800 mb-1">管理員通行密碼：</label>
-            <input type="text" id="settingAdminPin" placeholder="由 Firebase 設定" class="w-full border border-purple-300 bg-purple-50/40 rounded-lg px-2.5 py-1.5 font-mono font-bold text-slate-800 focus:ring-1 focus:ring-purple-500 focus:outline-none">
-          </div>
-        </div>
-        <div class="flex justify-end">
-          <button onclick="saveSystemPasswords()" class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition">
-            <i class="fa-solid fa-floppy-disk mr-1"></i>儲存密碼設定
-          </button>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -646,15 +624,20 @@
       { name: "王採購", role: "buyer" },
       { name: "系統管理員", role: "admin" }
     ];
-    // 安全版：原始碼不含任何通行密碼，僅由 Firebase system_settings/passwords 提供
-    let systemPasswords = {
-      buyer: "",
-      admin: ""
+    // 登入帳號 → 操作人員與頁面權限對照表（登入後自動套用，不再輸入部門通行密碼）
+    // 採購 (buyer) 只能用採購頁面、品管 (qc) 只能用品管頁面、管理員 (admin) 可切換全部頁面。
+    // 新增人員時：建立 Firebase 帳號、加入資料庫規則白名單，並在此表加入該 email。
+    const ACCOUNT_IDENTITY_MAP = {
+      'maple@champion-bio.com':  { name: '筱樺',   role: 'buyer' },
+      'angel@champion-bio.com':  { name: 'Angel',  role: 'buyer' },
+      'eva@champion-bio.com':    { name: 'Eva',    role: 'buyer' },
+      'amy@champion-bio.com':    { name: '小蔡',   role: 'qc' },
+      'yuting@champion-bio.com': { name: '小羅',   role: 'qc' },
+      'ben@champion-bio.com':    { name: '阿哲01', role: 'admin' }
     };
-    let selectedAuditor = "張品管";
+    let currentAccount = null; // { email, name, role }，由登入帳號決定
+    let selectedAuditor = "";
     let currentRole = "qc";
-    let isAdminVerified = false;
-    let isBuyerVerified = false;
     let isGlobalLocked = false;
     let selectedItemIds = new Set();
     let expandedItemIds = new Set();
@@ -951,35 +934,50 @@
       `;
     }
 
-    function getDefaultPerson() {
-      return personnelList.find(p => p.role === 'qc') ||
-             personnelList.find(p => p.role !== 'admin' && p.role !== 'buyer') ||
-             personnelList[0];
-    }
-
     let firebaseListenersStarted = false;
 
     window.addEventListener('DOMContentLoaded', () => {
       setupInputFocusGuards();
-      loadLocalAuditor();
       renderAuditorOptions();
-      syncRoleWithOperator(true);
-      // 未登入前不監聽資料庫；登入成功後才開始同步
+      updateRoleUI();
+      // 未登入前不監聽資料庫；登入成功且帳號有對應權限後才開始同步
       firebase.auth().onAuthStateChanged((user) => {
         const overlay = document.getElementById('loginOverlay');
         if (user) {
+          if (!applyAccountIdentity(user.email)) {
+            const errEl = document.getElementById('loginError');
+            errEl.innerText = '此帳號未設定人員權限，請聯絡管理員。';
+            errEl.classList.remove('hidden');
+            firebase.auth().signOut();
+            return;
+          }
           overlay.classList.add('hidden');
           if (!firebaseListenersStarted) {
             firebaseListenersStarted = true;
             initFirebaseListeners();
           }
         } else {
+          currentAccount = null;
           overlay.classList.remove('hidden');
           document.getElementById('loginStatus').innerText = '';
           document.getElementById('savedTimeNotice').innerText = '尚未登入';
         }
       });
     });
+
+    // 依登入 email 套用操作人員與頁面權限；帳號不在對照表時回傳 false
+    function applyAccountIdentity(email) {
+      const normalized = String(email || '').trim().toLowerCase();
+      const identity = ACCOUNT_IDENTITY_MAP[normalized];
+      if (!identity) return false;
+      currentAccount = { email: normalized, name: identity.name, role: identity.role };
+      selectedAuditor = identity.name;
+      currentRole = identity.role;
+      localStorage.removeItem('qc_selected_auditor'); // 清除舊版手動切換人員的紀錄
+      renderAuditorOptions();
+      updateRoleUI();
+      return true;
+    }
 
     function handleLogin() {
       const email = document.getElementById('loginEmail').value.trim();
@@ -1060,17 +1058,6 @@
         renderItemList();
       });
 
-      // 監聽動態通行密碼設定
-      db.ref('system_settings/passwords').on('value', (snapshot) => {
-        const val = snapshot.val();
-        if (val && typeof val === 'object') {
-          systemPasswords = {
-            buyer: val && val.buyer ? String(val.buyer) : "",
-            admin: val && val.admin ? String(val.admin) : ""
-          };
-        }
-      });
-
       db.ref('inventory_items').on('value', (snapshot) => {
         const data = snapshot.val();
         if (data) {
@@ -1104,8 +1091,13 @@
           personnelList = data
             .map(item => typeof item === 'string' ? { name: item, role: 'qc' } : item)
             .filter(p => p.role !== 'warehouse'); // 舊雲端倉管人員不顯示於此版本（不寫回雲端）
-          syncRoleWithOperator(true);
+          // 操作人員與權限以登入帳號為準，名單更新不改變目前身分
+          if (currentAccount) {
+            selectedAuditor = currentAccount.name;
+            if (currentAccount.role !== 'admin') currentRole = currentAccount.role;
+          }
           renderAuditorOptions();
+          updateRoleUI();
           if (!isEditingCardInput) renderItemList();
           if (!document.getElementById('personnelModal').classList.contains('hidden')) {
             renderPersonnelList();
@@ -1114,126 +1106,22 @@
       });
     }
 
-    function loadLocalAuditor() {
-      const storedA = localStorage.getItem('qc_selected_auditor');
-      if (storedA) {
-        selectedAuditor = storedA;
-      } else {
-        const defaultPerson = getDefaultPerson();
-        if (defaultPerson) {
-          selectedAuditor = defaultPerson.name;
-          currentRole = defaultPerson.role;
-        }
-      }
-    }
-
-    function syncRoleWithOperator(isInitial = false) {
-      const storedA = localStorage.getItem('qc_selected_auditor');
-      let person = storedA ? personnelList.find(p => p.name === storedA) : null;
-
-      if (!person) {
-        person = getDefaultPerson();
-        if (person) {
-          selectedAuditor = person.name;
-          currentRole = person.role;
-        }
-      } else {
-        selectedAuditor = person.name;
-        const needsPin = (person.role === 'admin' && !isAdminVerified) || (person.role === 'buyer' && !isBuyerVerified);
-        if (needsPin) {
-          const fallbackPerson = getDefaultPerson();
-          if (isInitial && fallbackPerson) {
-            selectedAuditor = fallbackPerson.name;
-            currentRole = fallbackPerson.role;
-          } else {
-            currentRole = 'qc';
-          }
-        } else if (person.role !== 'admin' && person.role !== 'buyer') {
-          isAdminVerified = false;
-          isBuyerVerified = false;
-          currentRole = person.role;
-        }
-      }
-      updateRoleUI();
-    }
-
+    // 操作人員固定為登入帳號本人，不可切換成其他人（選單已停用，此為防呆）
     function handleAuditorChange(newName) {
-      const targetPerson = personnelList.find(p => p.name === newName);
-      if (!targetPerson) return;
-
-      if (targetPerson.role === 'admin') {
-        if (!isAdminVerified) {
-          if (!systemPasswords.admin) {
-            alert('管理員密碼尚未設定，請先於 Firebase 控制台設定 system_settings/passwords/admin。');
-            document.getElementById('auditorSelect').value = selectedAuditor;
-            return;
-          }
-          const pin = prompt(`【管理員身份驗證】切換至「${targetPerson.name}」需輸入管理員通行密碼：`, "");
-          if (pin !== null && pin !== '' && pin === systemPasswords.admin) {
-            isAdminVerified = true;
-            isBuyerVerified = false;
-            selectedAuditor = targetPerson.name;
-            currentRole = "admin";
-            localStorage.setItem('qc_selected_auditor', selectedAuditor);
-            alert("管理員身份驗證成功！已解鎖全權限與所有頁面切換功能。");
-          } else {
-            alert("密碼錯誤！無法切換至管理員身份。");
-            document.getElementById('auditorSelect').value = selectedAuditor;
-            return;
-          }
-        } else {
-          selectedAuditor = targetPerson.name;
-          currentRole = "admin";
-          localStorage.setItem('qc_selected_auditor', selectedAuditor);
-        }
-      } else if (targetPerson.role === 'buyer') {
-        if (!isBuyerVerified) {
-          if (!systemPasswords.buyer) {
-            alert('採購密碼尚未設定，請先於 Firebase 控制台設定 system_settings/passwords/buyer。');
-            document.getElementById('auditorSelect').value = selectedAuditor;
-            return;
-          }
-          const pin = prompt(`【採購身份驗證】切換至「${targetPerson.name}」需輸入採購人員密碼：`, "");
-          if (pin !== null && pin !== '' && pin === systemPasswords.buyer) {
-            isBuyerVerified = true;
-            isAdminVerified = false;
-            selectedAuditor = targetPerson.name;
-            currentRole = "buyer";
-            localStorage.setItem('qc_selected_auditor', selectedAuditor);
-            alert("採購身份驗證成功！已進入採購人員模式。");
-          } else {
-            alert("密碼錯誤！無法切換至採購人員身份。");
-            document.getElementById('auditorSelect').value = selectedAuditor;
-            return;
-          }
-        } else {
-          selectedAuditor = targetPerson.name;
-          currentRole = "buyer";
-          localStorage.setItem('qc_selected_auditor', selectedAuditor);
-        }
-      } else {
-        isAdminVerified = false;
-        isBuyerVerified = false;
-        selectedAuditor = targetPerson.name;
-        currentRole = targetPerson.role;
-        localStorage.setItem('qc_selected_auditor', selectedAuditor);
+      if (currentAccount) {
+        selectedAuditor = currentAccount.name;
+        document.getElementById('auditorSelect').value = selectedAuditor;
       }
-
-      updateRoleUI();
-      updateBatchActionBtns();
-      renderItemList();
     }
 
+    // 頁面切換：管理員帳號可切換全部頁面；採購／品管帳號只能停留在自己的頁面
     function handleRoleSwitch(targetRole) {
-      const activePerson = personnelList.find(p => p.name === selectedAuditor);
-      const canSwitchAll = activePerson && activePerson.role === 'admin' && isAdminVerified;
-
-      if (!canSwitchAll) {
-        alert("權限不足！只有「管理員」身份且通過密碼驗證後，才能切換檢視其他部門的頁面。");
+      const canSwitchAll = currentAccount && currentAccount.role === 'admin';
+      if (!canSwitchAll && targetRole !== (currentAccount && currentAccount.role)) {
+        alert('權限不足！採購人員只能使用採購頁面、品管人員只能使用品管頁面，只有管理員可以切換全部頁面。');
         document.getElementById('roleSelect').value = currentRole;
         return;
       }
-
       currentRole = targetRole;
       updateRoleUI();
       updateBatchActionBtns();
@@ -1293,8 +1181,7 @@
       const body = document.getElementById('appBody');
       const roleSelect = document.getElementById('roleSelect');
 
-      const activePerson = personnelList.find(p => p.name === selectedAuditor);
-      const canSwitchAll = activePerson && activePerson.role === 'admin' && isAdminVerified;
+      const canSwitchAll = currentAccount && currentAccount.role === 'admin';
 
       roleSelect.value = currentRole;
       Array.from(roleSelect.options).forEach(opt => {
@@ -1308,7 +1195,7 @@
       header.classList.remove('bg-indigo-900', 'bg-emerald-900', 'bg-amber-900', 'bg-purple-950');
       body.classList.remove('bg-slate-100', 'bg-emerald-50/50', 'bg-amber-50/40', 'bg-purple-50/40');
 
-      if (currentRole === 'admin') {
+      if (currentRole === 'admin' && currentAccount && currentAccount.role === 'admin') {
         header.classList.add('bg-purple-950');
         body.classList.add('bg-purple-50/40');
         adminControls.classList.remove('hidden');
@@ -1382,41 +1269,24 @@
 
     function renderAuditorOptions() {
       const select = document.getElementById('auditorSelect');
+      if (!select) return;
       const roleMap = { qc: '品管', buyer: '採購', admin: '管理員' };
-      select.innerHTML = personnelList.map(p => {
-        const name = typeof p === 'object' ? p.name : p;
-        const role = typeof p === 'object' ? p.role : 'qc';
-        return `<option value="${escapeHtml(name)}" ${name === selectedAuditor ? 'selected' : ''}>${escapeHtml(name)} (${roleMap[role] || '人員'})</option>`;
-      }).join('');
+      if (currentAccount) {
+        select.innerHTML = `<option value="${escapeHtml(currentAccount.name)}" selected>${escapeHtml(currentAccount.name)} (${roleMap[currentAccount.role] || '人員'})</option>`;
+      } else {
+        select.innerHTML = '<option value="" selected>登入後顯示</option>';
+      }
+      select.disabled = true;
     }
 
     function openPersonnelModal() {
-      if (currentRole !== 'admin') { alert('只有管理員可以管理人員名單與密碼'); return; }
+      if (!currentAccount || currentAccount.role !== 'admin') { alert('只有管理員可以管理操作人員名單'); return; }
       renderPersonnelList();
-      document.getElementById('settingBuyerPin').value = systemPasswords.buyer || '';
-      document.getElementById('settingAdminPin').value = systemPasswords.admin || '';
       document.getElementById('personnelModal').classList.remove('hidden');
     }
     function closePersonnelModal() {
       document.getElementById('personnelModal').classList.add('hidden');
       renderAuditorOptions();
-    }
-    function saveSystemPasswords() {
-      if (currentRole !== 'admin') return;
-      const buyerPin = (document.getElementById('settingBuyerPin').value || '').trim();
-      const adminPin = (document.getElementById('settingAdminPin').value || '').trim();
-
-      if (!buyerPin || !adminPin) {
-        alert('採購人員與管理員通行密碼皆不可為空白！');
-        return;
-      }
-
-      db.ref('system_settings/passwords').set({
-        buyer: buyerPin,
-        admin: adminPin
-      });
-      recordAuditLog(null, '更新系統通行密碼', '管理員已更新採購人員與管理員通行密碼');
-      alert('部門通行密碼已成功更新並同步至所有裝置！');
     }
     function renderPersonnelList() {
       const listEl = document.getElementById('personnelList');
@@ -1451,7 +1321,7 @@
       `).join('');
     }
     function movePersonnel(idx, direction) {
-      if (currentRole !== 'admin') return;
+      if (!currentAccount || currentAccount.role !== 'admin') return;
       const targetIdx = idx + direction;
       if (targetIdx < 0 || targetIdx >= personnelList.length) return;
       const movedPerson = personnelList[idx];
@@ -1464,6 +1334,7 @@
       renderAuditorOptions();
     }
     function addPersonnel() {
+      if (!currentAccount || currentAccount.role !== 'admin') return;
       const input = document.getElementById('newPersonInput');
       const roleSelect = document.getElementById('newPersonRole');
       const name = input.value.trim();
@@ -1480,6 +1351,7 @@
       }
     }
     function removePersonnel(idx) {
+      if (!currentAccount || currentAccount.role !== 'admin') return;
       if (personnelList.length <= 1) {
         alert('請至少保留一名人員');
         return;
