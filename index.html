@@ -2,19 +2,22 @@
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- [安全修正] 靜態網站無法設定 HTTP 標頭，以 meta 限制外掛物件、base 與表單送出目標 -->
+  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>盤點系統</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- FontAwesome Icons -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous" referrerpolicy="no-referrer">
   <!-- SheetJS (Excel 讀寫與原生 .xlsx 匯出) -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- [安全修正] 0.18.5 → 0.20.3（修補讀取檔案時的 prototype pollution 與 ReDoS），並加上 SRI -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
 
   <!-- Firebase 8.x SDK -->
-  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js" integrity="sha384-v3Z/Xdw1sCeo6M/geW7sn1Lt9obIm7MhAk8laVV+rvYFmzuWDELOiygx7dVte2dX" crossorigin="anonymous"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js" integrity="sha384-fuqdSwJXSvcAuKu5FbSJcHqHK474liv5ji8tuDnHz1rpfrnuXZPdM0oRaSK6c95L" crossorigin="anonymous"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js" integrity="sha384-p62xBRve8PdqGDGASZtZMuHgPsyPcT5VsFwgmz2p4zaFdEtt5ZzNqxK+CLzQS7xP" crossorigin="anonymous"></script>
   <style>
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -652,6 +655,15 @@
     let blurRenderTimer = null;
 
 
+    // [安全修正] 放進 onclick='...' 的字串：只留英數與底線/連字號，其餘轉成 \uXXXX，無法跳出引號
+    function jsStr(str) {
+      return String(str === undefined || str === null ? '' : str).replace(/[^A-Za-z0-9_\-]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+    }
+    // [安全修正] 照片只接受 data:image 的 base64，其餘一律當作沒有照片
+    function safePhoto(p) {
+      return (typeof p === 'string' && /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(p)) ? p : '';
+    }
+
     function escapeHtml(str) {
       if (str === undefined || str === null) return '';
       return String(str)
@@ -936,7 +948,21 @@
 
     let firebaseListenersStarted = false;
 
+    // [安全修正] 登入狀態只存在目前分頁（關閉分頁即登出），並在閒置 30 分鐘後自動登出
+    const IDLE_LOGOUT_MS = 30 * 60 * 1000;
+    let idleTimer = null;
+    function resetIdleTimer() {
+      if (!firebase.auth().currentUser) return;
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        firebase.auth().signOut().then(() => location.reload());
+      }, IDLE_LOGOUT_MS);
+    }
+    ['click', 'keydown', 'touchstart', 'scroll', 'visibilitychange'].forEach(ev =>
+      window.addEventListener(ev, resetIdleTimer, { passive: true }));
+
     window.addEventListener('DOMContentLoaded', () => {
+      firebase.auth().setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(e => console.warn('setPersistence 失敗:', e));
       setupInputFocusGuards();
       renderAuditorOptions();
       updateRoleUI();
@@ -952,6 +978,7 @@
             return;
           }
           overlay.classList.add('hidden');
+          resetIdleTimer();
           if (!firebaseListenersStarted) {
             firebaseListenersStarted = true;
             initFirebaseListeners();
@@ -995,7 +1022,12 @@
       firebase.auth().signInWithEmailAndPassword(email, password)
         .catch((error) => {
           console.error('登入失敗:', error);
-          errEl.innerText = '登入失敗，請確認帳號密碼，或聯絡管理員。(' + (error && error.code ? error.code : 'unknown') + ')';
+          const code = error && error.code ? error.code : '';
+          errEl.innerText = code === 'auth/too-many-requests'
+            ? '嘗試次數過多，請稍後再試，或聯絡管理員。'
+            : code === 'auth/network-request-failed'
+              ? '網路連線失敗，請檢查網路後再試。'
+              : '登入失敗，請確認帳號密碼，或聯絡管理員。';
           errEl.classList.remove('hidden');
         })
         .finally(() => {
@@ -1392,7 +1424,7 @@
             <i class="fa-solid fa-clock-rotate-left text-purple-600"></i> 變更紀錄 (共 ${logs.length} 筆)
           </span>
           ${logs.length > 3 ? `
-            <button onclick="toggleItemLogsExpand('${itemId}')" class="text-[11px] text-purple-700 hover:text-purple-900 font-semibold">
+            <button onclick="toggleItemLogsExpand('${jsStr(itemId)}')" class="text-[11px] text-purple-700 hover:text-purple-900 font-semibold">
               ${isExpandedAllLogs ? '收合為最新 3 筆' : `查看全部 ${logs.length} 筆`}
             </button>
           ` : ''}
@@ -1421,7 +1453,7 @@
     function renderItemBottomLogsHtml(itemId) {
       const isLoading = !itemLogsMap[itemId];
       return `
-        <div id="itemLogsContainer_${itemId}" class="pt-2.5 mt-2 border-t border-slate-200/80">
+        <div id="itemLogsContainer_${escapeHtml(itemId)}" class="pt-2.5 mt-2 border-t border-slate-200/80">
           ${renderItemBottomLogsInnerHtml(itemId, isLoading)}
         </div>
       `;
@@ -1580,7 +1612,7 @@
             companies.map(comp => {
               const theme = getCompanyTheme(comp);
               return `
-                <button onclick="quickFilterCompany('${comp.replace(/'/g, "\\'")}')" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border ${theme.badge} font-semibold hover:opacity-80 transition">
+                <button onclick="quickFilterCompany('${jsStr(comp)}')" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border ${theme.badge} font-semibold hover:opacity-80 transition">
                   <span class="w-2 h-2 rounded-full ${theme.dot}"></span>
                   <span>${escapeHtml(comp)}</span>
                 </button>
@@ -1856,8 +1888,8 @@
             <div class="space-y-1.5">
               <!-- 第一列：勾選框 + 完整不截斷品名標題 -->
               <div class="flex items-start gap-2">
-                <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleItemSelect('${item.id}', this.checked)" class="w-4 h-4 mt-0.5 text-indigo-600 rounded shrink-0">
-                <div onclick="toggleCardExpand('${item.id}')" class="flex-1 min-w-0 cursor-pointer group/title">
+                <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleItemSelect('${jsStr(item.id)}', this.checked)" class="w-4 h-4 mt-0.5 text-indigo-600 rounded shrink-0">
+                <div onclick="toggleCardExpand('${jsStr(item.id)}')" class="flex-1 min-w-0 cursor-pointer group/title">
                   <h2 class="font-bold text-sm text-slate-800 leading-snug break-words group-hover/title:text-indigo-700 transition">${escapeHtml(item.name)}</h2>
                 </div>
               </div>
@@ -1889,7 +1921,7 @@
                        </span>` 
                     : `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap bg-white/80 border border-slate-200 text-slate-500">待檢查</span>`}
 
-                  <button onclick="toggleCardExpand('${item.id}')" class="text-slate-500 hover:text-indigo-600 p-1 text-sm font-bold shrink-0" title="${isExpanded ? '收合' : '展開'}">
+                  <button onclick="toggleCardExpand('${jsStr(item.id)}')" class="text-slate-500 hover:text-indigo-600 p-1 text-sm font-bold shrink-0" title="${isExpanded ? '收合' : '展開'}">
                     <i class="fa-solid ${isExpanded ? 'fa-chevron-up text-indigo-600' : 'fa-chevron-down'}"></i>
                   </button>
                 </div>
@@ -1920,7 +1952,7 @@
 
                   ${currentRole === 'admin' ? `
                     <div class="flex items-center gap-1 shrink-0">
-                      <button onclick="deleteSingleItem('${item.id}')" class="text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2 py-0.5 rounded text-xs font-semibold" title="刪除品項">
+                      <button onclick="deleteSingleItem('${jsStr(item.id)}')" class="text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2 py-0.5 rounded text-xs font-semibold" title="刪除品項">
                         <i class="fa-solid fa-trash-can mr-1"></i>刪除
                       </button>
                     </div>
@@ -1933,7 +1965,7 @@
                     <label class="block text-[11px] font-bold text-slate-500 mb-0.5">
                       <i class="fa-solid fa-warehouse text-emerald-600 mr-1"></i>完整貨儲存地點 ${!canEditCount ? '<span class="text-[10px] text-slate-400 font-normal">(唯讀)</span>' : ''}：
                     </label>
-                    <select ${!canEditCount ? 'disabled' : ''} onchange="updateItemField('${item.id}', 'location', this.value)" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs font-semibold bg-white text-slate-800 focus:ring-1 focus:ring-indigo-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-600">
+                    <select ${!canEditCount ? 'disabled' : ''} onchange="updateItemField('${jsStr(item.id)}', 'location', this.value)" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs font-semibold bg-white text-slate-800 focus:ring-1 focus:ring-indigo-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-600">
                       ${renderLocationOptions(item.location, '-- 請選擇完整貨地點 --')}
                     </select>
                   </div>
@@ -1941,7 +1973,7 @@
                     <label class="block text-[11px] font-bold text-slate-500 mb-0.5">
                       <i class="fa-solid fa-box-open text-teal-600 mr-1"></i>散貨儲存地點 ${!canEditCount ? '<span class="text-[10px] text-slate-400 font-normal">(唯讀)</span>' : ''}：
                     </label>
-                    <select ${!canEditCount ? 'disabled' : ''} onchange="updateItemField('${item.id}', 'looseLocation', this.value)" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs font-semibold bg-white text-slate-800 focus:ring-1 focus:ring-teal-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-600">
+                    <select ${!canEditCount ? 'disabled' : ''} onchange="updateItemField('${jsStr(item.id)}', 'looseLocation', this.value)" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs font-semibold bg-white text-slate-800 focus:ring-1 focus:ring-teal-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-600">
                       ${renderLocationOptions(item.looseLocation, '-- 無散貨 / 未指定 --')}
                     </select>
                   </div>
@@ -1973,7 +2005,7 @@
                     </div>
                     <div>
                       <span class="text-slate-500">正式實盤數量：</span>
-                      <span id="finalActualSpan_${item.id}" class="font-black text-indigo-700 text-sm">${finalActual} ${escapeHtml(item.unit)}</span>
+                      <span id="finalActualSpan_${escapeHtml(item.id)}" class="font-black text-indigo-700 text-sm">${finalActual} ${escapeHtml(item.unit)}</span>
                       ${isOfficialAdjusted ? `<span class="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded font-bold ml-1">採購修訂</span>` : ''}
                     </div>
                   </div>
@@ -1987,7 +2019,7 @@
                         <i class="fa-solid fa-cart-shopping mr-1"></i> 採購覆核與正式盤點作業：
                         ${item.lockedByBuyer ? '<span class="text-[10px] text-rose-700 font-bold ml-1">(已鎖定唯讀，需解鎖方可修改)</span>' : ''}
                       </span>
-                      <button onclick="toggleBuyerLock('${item.id}')" ${isBuyerLockToggleDisabled ? 'disabled' : ''} class="px-2.5 py-1 rounded text-xs font-bold ${item.lockedByBuyer ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-amber-600 hover:bg-amber-700 text-white'} shadow-sm transition">
+                      <button onclick="toggleBuyerLock('${jsStr(item.id)}')" ${isBuyerLockToggleDisabled ? 'disabled' : ''} class="px-2.5 py-1 rounded text-xs font-bold ${item.lockedByBuyer ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-amber-600 hover:bg-amber-700 text-white'} shadow-sm transition">
                         <i class="fa-solid ${item.lockedByBuyer ? 'fa-lock' : 'fa-lock-open'} mr-1"></i>${item.lockedByBuyer ? '解鎖 (取消已盤點)' : '鎖定確認 (標記已盤點)'}
                       </button>
                     </div>
@@ -1999,21 +2031,21 @@
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <div>
                         <label class="block text-[11px] font-bold text-amber-900 mb-0.5">產品批號：</label>
-                        <input type="text" value="${escapeHtml(item.batchNo || '')}" ${!canEditBuyer ? 'disabled' : ''} placeholder="請輸入批號..." onblur="updateItemField('${item.id}', 'batchNo', this.value)" class="w-full border border-amber-300 rounded px-2 py-1 text-xs font-mono bg-white focus:ring-1 focus:ring-amber-500 focus:outline-none disabled:bg-amber-100/60 disabled:text-slate-500">
+                        <input type="text" value="${escapeHtml(item.batchNo || '')}" ${!canEditBuyer ? 'disabled' : ''} placeholder="請輸入批號..." onblur="updateItemField('${jsStr(item.id)}', 'batchNo', this.value)" class="w-full border border-amber-300 rounded px-2 py-1 text-xs font-mono bg-white focus:ring-1 focus:ring-amber-500 focus:outline-none disabled:bg-amber-100/60 disabled:text-slate-500">
                       </div>
                       <div>
                         <label class="block text-[11px] font-bold text-amber-900 mb-0.5">有效日期：</label>
-                        <input type="date" value="${escapeHtml(normalizedExp)}" ${!canEditBuyer ? 'disabled' : ''} onchange="updateItemField('${item.id}', 'expDate', this.value)" class="w-full border ${isExpired ? 'border-rose-400 bg-rose-50 text-rose-700' : isExpiringSoon ? 'border-orange-400 bg-orange-50 text-orange-700' : 'border-amber-300 bg-white'} rounded px-2 py-1 text-xs font-medium focus:ring-1 focus:ring-amber-500 focus:outline-none disabled:bg-amber-100/60 disabled:text-slate-500">
+                        <input type="date" value="${escapeHtml(normalizedExp)}" ${!canEditBuyer ? 'disabled' : ''} onchange="updateItemField('${jsStr(item.id)}', 'expDate', this.value)" class="w-full border ${isExpired ? 'border-rose-400 bg-rose-50 text-rose-700' : isExpiringSoon ? 'border-orange-400 bg-orange-50 text-orange-700' : 'border-amber-300 bg-white'} rounded px-2 py-1 text-xs font-medium focus:ring-1 focus:ring-amber-500 focus:outline-none disabled:bg-amber-100/60 disabled:text-slate-500">
                       </div>
                       <div>
                         <div class="flex items-center justify-between mb-0.5">
                           <label class="text-[11px] font-bold text-amber-900">正式實盤數量 (${escapeHtml(item.unit)})：</label>
                           ${isOfficialAdjusted && canEditBuyer ? `
-                            <button onclick="resetOfficialActualQty('${item.id}')" class="text-[10px] text-amber-700 underline hover:text-amber-950" title="恢復為完整貨＋散貨合計">帶入合計</button>
+                            <button onclick="resetOfficialActualQty('${jsStr(item.id)}')" class="text-[10px] text-amber-700 underline hover:text-amber-950" title="恢復為完整貨＋散貨合計">帶入合計</button>
                           ` : ''}
                         </div>
-                        <input type="text" inputmode="decimal" id="finalActualInput_${item.id}" value="${escapeHtml(item.officialActualFormula || String(finalActual))}" ${!canEditBuyer ? 'disabled' : ''} placeholder="如 10+20*2" oninput="previewFinalExpression('${item.id}', this.value)" onblur="commitFinalExpression('${item.id}', this.value)" onkeydown="if(event.key === 'Enter') this.blur()" class="w-full border border-amber-400 bg-white rounded px-2 py-1 text-xs font-black text-amber-950 focus:ring-1 focus:ring-amber-500 focus:outline-none disabled:bg-amber-100/60 disabled:text-slate-500">
-                        <div id="finalPreview_${item.id}" class="text-[10px] mt-0.5 min-h-[14px] font-semibold ${item.officialActualFormula ? 'text-emerald-700 font-bold' : ''}">${item.officialActualFormula ? `= ${finalActual} ${escapeHtml(item.unit)}（公式計算結果）` : ''}</div>
+                        <input type="text" inputmode="decimal" id="finalActualInput_${escapeHtml(item.id)}" value="${escapeHtml(item.officialActualFormula || String(finalActual))}" ${!canEditBuyer ? 'disabled' : ''} placeholder="如 10+20*2" oninput="previewFinalExpression('${jsStr(item.id)}', this.value)" onblur="commitFinalExpression('${jsStr(item.id)}', this.value)" onkeydown="if(event.key === 'Enter') this.blur()" class="w-full border border-amber-400 bg-white rounded px-2 py-1 text-xs font-black text-amber-950 focus:ring-1 focus:ring-amber-500 focus:outline-none disabled:bg-amber-100/60 disabled:text-slate-500">
+                        <div id="finalPreview_${escapeHtml(item.id)}" class="text-[10px] mt-0.5 min-h-[14px] font-semibold ${item.officialActualFormula ? 'text-emerald-700 font-bold' : ''}">${item.officialActualFormula ? `= ${finalActual} ${escapeHtml(item.unit)}（公式計算結果）` : ''}</div>
                       </div>
                     </div>
 
@@ -2024,7 +2056,7 @@
 
                     <div>
                       <label class="block text-[11px] font-bold text-amber-900 mb-0.5">採購覆核說明：</label>
-                      <input type="text" value="${escapeHtml(item.buyerNote || '')}" ${!canEditBuyer ? 'disabled' : ''} placeholder="採購對接說明 (如: 正式盤點差異原因、安排退貨、通知廠商補發...)" onblur="updateItemField('${item.id}', 'buyerNote', this.value)" class="w-full border border-amber-300 rounded p-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-amber-500 disabled:bg-amber-100/60 disabled:text-slate-500">
+                      <input type="text" value="${escapeHtml(item.buyerNote || '')}" ${!canEditBuyer ? 'disabled' : ''} placeholder="採購對接說明 (如: 正式盤點差異原因、安排退貨、通知廠商補發...)" onblur="updateItemField('${jsStr(item.id)}', 'buyerNote', this.value)" class="w-full border border-amber-300 rounded p-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-amber-500 disabled:bg-amber-100/60 disabled:text-slate-500">
                     </div>
                   </div>
                 ` : ((item.buyerNote || isOfficialAdjusted) ? `
@@ -2044,24 +2076,24 @@
                     <div class="flex items-center justify-between">
                       <span class="text-slate-600 font-medium">1. 包裝是否完好：</span>
                       <div class="flex gap-1">
-                        <button onclick="updateItemField('${item.id}', 'pkgIntact', '是')" ${isQcLocked ? 'disabled' : ''} class="px-3 py-1 rounded text-[11px] font-bold ${item.pkgIntact === '是' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white border text-slate-600 hover:bg-slate-100'}">是</button>
-                        <button onclick="updateItemField('${item.id}', 'pkgIntact', '否')" ${isQcLocked ? 'disabled' : ''} class="px-3 py-1 rounded text-[11px] font-bold ${item.pkgIntact === '否' ? 'bg-rose-600 text-white shadow-sm' : 'bg-white border text-slate-600 hover:bg-slate-100'}">否</button>
+                        <button onclick="updateItemField('${jsStr(item.id)}', 'pkgIntact', '是')" ${isQcLocked ? 'disabled' : ''} class="px-3 py-1 rounded text-[11px] font-bold ${item.pkgIntact === '是' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white border text-slate-600 hover:bg-slate-100'}">是</button>
+                        <button onclick="updateItemField('${jsStr(item.id)}', 'pkgIntact', '否')" ${isQcLocked ? 'disabled' : ''} class="px-3 py-1 rounded text-[11px] font-bold ${item.pkgIntact === '否' ? 'bg-rose-600 text-white shadow-sm' : 'bg-white border text-slate-600 hover:bg-slate-100'}">否</button>
                       </div>
                     </div>
 
                     <div class="flex items-center justify-between">
                       <span class="text-slate-600 font-medium">2. 是否有散貨 <span class="text-[10px] text-teal-600">(隨散貨數量連動)</span>：</span>
                       <div class="flex gap-1">
-                        <button onclick="updateItemField('${item.id}', 'hasLooseStock', '是')" ${isQcLocked ? 'disabled' : ''} class="px-3 py-1 rounded text-[11px] font-bold ${item.hasLooseStock === '是' ? 'bg-amber-600 text-white shadow-sm' : 'bg-white border text-slate-600 hover:bg-slate-100'}">是</button>
-                        <button onclick="updateItemField('${item.id}', 'hasLooseStock', '否')" ${isQcLocked ? 'disabled' : ''} class="px-3 py-1 rounded text-[11px] font-bold ${item.hasLooseStock === '否' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white border text-slate-600 hover:bg-slate-100'}">否</button>
+                        <button onclick="updateItemField('${jsStr(item.id)}', 'hasLooseStock', '是')" ${isQcLocked ? 'disabled' : ''} class="px-3 py-1 rounded text-[11px] font-bold ${item.hasLooseStock === '是' ? 'bg-amber-600 text-white shadow-sm' : 'bg-white border text-slate-600 hover:bg-slate-100'}">是</button>
+                        <button onclick="updateItemField('${jsStr(item.id)}', 'hasLooseStock', '否')" ${isQcLocked ? 'disabled' : ''} class="px-3 py-1 rounded text-[11px] font-bold ${item.hasLooseStock === '否' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white border text-slate-600 hover:bg-slate-100'}">否</button>
                       </div>
                     </div>
 
                     <div class="flex items-center justify-between">
                       <span class="text-slate-600 font-medium">3. 品質(包裝樣式/顏色/風味/流動性)正常：</span>
                       <div class="flex gap-1">
-                        <button onclick="updateItemField('${item.id}', 'qualityCheck', '是')" ${isQcLocked ? 'disabled' : ''} class="px-3 py-1 rounded text-[11px] font-bold ${item.qualityCheck === '是' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white border text-slate-600 hover:bg-slate-100'}">是</button>
-                        <button onclick="updateItemField('${item.id}', 'qualityCheck', '否')" ${isQcLocked ? 'disabled' : ''} class="px-3 py-1 rounded text-[11px] font-bold ${item.qualityCheck === '否' ? 'bg-rose-600 text-white shadow-sm' : 'bg-white border text-slate-600 hover:bg-slate-100'}">否</button>
+                        <button onclick="updateItemField('${jsStr(item.id)}', 'qualityCheck', '是')" ${isQcLocked ? 'disabled' : ''} class="px-3 py-1 rounded text-[11px] font-bold ${item.qualityCheck === '是' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white border text-slate-600 hover:bg-slate-100'}">是</button>
+                        <button onclick="updateItemField('${jsStr(item.id)}', 'qualityCheck', '否')" ${isQcLocked ? 'disabled' : ''} class="px-3 py-1 rounded text-[11px] font-bold ${item.qualityCheck === '否' ? 'bg-rose-600 text-white shadow-sm' : 'bg-white border text-slate-600 hover:bg-slate-100'}">否</button>
                       </div>
                     </div>
                   </div>
@@ -2069,10 +2101,10 @@
                   <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1">整體品質性狀判定：</label>
                     <div class="grid grid-cols-2 gap-2">
-                      <button onclick="updateCondition('${item.id}', 'normal')" ${isQcLocked ? 'disabled' : ''} class="py-1.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 ${item.condition === 'normal' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300'}">
+                      <button onclick="updateCondition('${jsStr(item.id)}', 'normal')" ${isQcLocked ? 'disabled' : ''} class="py-1.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 ${item.condition === 'normal' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300'}">
                         <i class="fa-solid fa-circle-check"></i> 正常 (PASS)
                       </button>
-                      <button onclick="updateCondition('${item.id}', 'abnormal')" ${isQcLocked ? 'disabled' : ''} class="py-1.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 ${item.condition === 'abnormal' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-700 border-slate-300'}">
+                      <button onclick="updateCondition('${jsStr(item.id)}', 'abnormal')" ${isQcLocked ? 'disabled' : ''} class="py-1.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 ${item.condition === 'abnormal' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-700 border-slate-300'}">
                         <i class="fa-solid fa-triangle-exclamation"></i> 異常 (FAIL)
                       </button>
                     </div>
@@ -2081,7 +2113,7 @@
                   ${item.condition === 'abnormal' ? `
                     <div class="bg-rose-50 border border-rose-200 p-2.5 rounded-lg">
                       <label class="block text-xs font-bold text-rose-800 mb-1"><i class="fa-solid fa-wrench mr-1"></i>異常處置方式 (必選)：</label>
-                      <select onchange="updateItemField('${item.id}', 'abnormalAction', this.value)" ${isQcLocked ? 'disabled' : ''} class="w-full text-xs border border-rose-300 rounded p-1.5 bg-white text-rose-900 font-semibold focus:outline-none">
+                      <select onchange="updateItemField('${jsStr(item.id)}', 'abnormalAction', this.value)" ${isQcLocked ? 'disabled' : ''} class="w-full text-xs border border-rose-300 rounded p-1.5 bg-white text-rose-900 font-semibold focus:outline-none">
                         <option value="">-- 請選擇處置方式 --</option>
                         <option value="報廢" ${item.abnormalAction === '報廢' ? 'selected' : ''}>【報廢】進行報廢程序</option>
                         <option value="待複檢" ${item.abnormalAction === '待複檢' ? 'selected' : ''}>【待複檢】隔離並通知品管複驗</option>
@@ -2093,12 +2125,12 @@
 
                   <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1"><i class="fa-solid fa-comment-dots text-indigo-600 mr-1"></i>盤點備註欄位：</label>
-                    <input type="text" value="${escapeHtml(item.note || '')}" ${isQcLocked ? 'disabled' : ''} placeholder="填寫備註或異常原因描述..." onblur="updateItemField('${item.id}', 'note', this.value)" class="w-full text-xs border border-slate-300 rounded-lg p-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                    <input type="text" value="${escapeHtml(item.note || '')}" ${isQcLocked ? 'disabled' : ''} placeholder="填寫備註或異常原因描述..." onblur="updateItemField('${jsStr(item.id)}', 'note', this.value)" class="w-full text-xs border border-slate-300 rounded-lg p-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500">
                     ${item.condition === 'abnormal' && !isQcLocked ? `
                       <div class="flex flex-wrap gap-1 mt-1">
-                        <button onclick="addNoteChip('${item.id}', '包裝破損滲漏')" class="text-[10px] bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded hover:bg-rose-200">+ 包裝破損</button>
-                        <button onclick="addNoteChip('${item.id}', '超過保存期限')" class="text-[10px] bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded hover:bg-rose-200">+ 超過有效期限</button>
-                        <button onclick="addNoteChip('${item.id}', '受潮結塊變質')" class="text-[10px] bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded hover:bg-rose-200">+ 受潮變質</button>
+                        <button onclick="addNoteChip('${jsStr(item.id)}', '包裝破損滲漏')" class="text-[10px] bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded hover:bg-rose-200">+ 包裝破損</button>
+                        <button onclick="addNoteChip('${jsStr(item.id)}', '超過保存期限')" class="text-[10px] bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded hover:bg-rose-200">+ 超過有效期限</button>
+                        <button onclick="addNoteChip('${jsStr(item.id)}', '受潮結塊變質')" class="text-[10px] bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded hover:bg-rose-200">+ 受潮變質</button>
                       </div>
                     ` : ''}
                   </div>
@@ -2111,12 +2143,12 @@
                       ${!isQcLocked ? `
                         <label class="cursor-pointer bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg px-3 py-1.5 text-xs font-semibold flex items-center gap-1">
                           <i class="fa-solid fa-cloud-arrow-up"></i> 拍照 / 上傳
-                          <input type="file" accept="image/*" capture="environment" onchange="handlePhotoUpload('${item.id}', event)" class="hidden">
+                          <input type="file" accept="image/*" capture="environment" onchange="handlePhotoUpload('${jsStr(item.id)}', event)" class="hidden">
                         </label>
                       ` : ''}
-                      ${item.photo ? `
-                        <div class="relative group cursor-pointer" onclick="openImageViewer('${item.photo}')" title="點擊放大觀看照片">
-                          <img src="${item.photo}" class="w-10 h-10 object-cover rounded-lg border border-indigo-200 shadow-sm">
+                      ${safePhoto(item.photo) ? `
+                        <div class="relative group cursor-pointer" onclick="openImageViewer('${safePhoto(item.photo)}')" title="點擊放大觀看照片">
+                          <img src="${escapeHtml(safePhoto(item.photo))}" class="w-10 h-10 object-cover rounded-lg border border-indigo-200 shadow-sm">
                           <div class="absolute inset-0 bg-black/40 rounded-lg flex items-center justify-center opacity-0 group-hover:opacity-100 transition text-white text-[10px]">放大</div>
                         </div>
                         <span class="text-[11px] text-emerald-600 font-semibold"><i class="fa-solid fa-check"></i> 已上傳</span>
@@ -2127,11 +2159,11 @@
                   </div>
 
                   <div class="flex gap-2 pt-2 border-t border-slate-100">
-                    <button onclick="saveSingleAudit('${item.id}')" ${isQcLocked ? 'disabled' : ''} class="flex-1 py-1.5 rounded-lg text-xs font-bold ${isAudited ? 'bg-slate-200 text-slate-700' : 'bg-indigo-600 text-white hover:bg-indigo-700'} shadow-sm disabled:opacity-50">
+                    <button onclick="saveSingleAudit('${jsStr(item.id)}')" ${isQcLocked ? 'disabled' : ''} class="flex-1 py-1.5 rounded-lg text-xs font-bold ${isAudited ? 'bg-slate-200 text-slate-700' : 'bg-indigo-600 text-white hover:bg-indigo-700'} shadow-sm disabled:opacity-50">
                       <i class="fa-solid fa-floppy-disk mr-1"></i>${isAudited ? '更新品管判定' : '完成品管判定'}
                     </button>
                     ${isAudited && !isQcLocked ? `
-                      <button onclick="resetSingleAudit('${item.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100">
+                      <button onclick="resetSingleAudit('${jsStr(item.id)}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100">
                         <i class="fa-solid fa-rotate-left mr-1"></i>重置
                       </button>
                     ` : ''}
@@ -2831,6 +2863,8 @@
     }
 
     function openImageViewer(src) {
+      src = safePhoto(src);
+      if (!src) return;
       document.getElementById('fullImageView').src = src;
       document.getElementById('imageViewerModal').classList.remove('hidden');
     }
