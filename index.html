@@ -3022,8 +3022,8 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
       t.className = 'celebrate-toast';
       t.innerHTML = '<i class="fa-solid fa-champagne-glasses"></i> ' + escapeHtml(comp) + ' 盤點完成！';
       document.body.appendChild(t);
-      setTimeout(() => t.classList.add('out'), 3200);
-      setTimeout(() => t.remove(), 3800);
+      setTimeout(() => t.classList.add('out'), 5600);
+      setTimeout(() => t.remove(), 6200);
       if (prefersReducedMotion()) return;
       launchFireworks(base);
     }
@@ -3038,27 +3038,37 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
       const palette = [baseColor, '#fbbf24', '#f472b6', '#60a5fa', '#34d399', '#ffffff'];
       const parts = [];
       function burst(x, y) {
-        const n = 46, col = [baseColor, palette[1 + Math.floor(Math.random() * 5)]];
+        const n = 96, col = [baseColor, palette[1 + Math.floor(Math.random() * 5)], '#ffffff'];
+        const big = 0.8 + Math.random() * 0.7;
         for (let i = 0; i < n; i++) {
-          const a = (Math.PI * 2 * i) / n + Math.random() * 0.2, sp = 1.6 + Math.random() * 3.4;
-          parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, c: col[i % 2], r: 1.6 + Math.random() * 1.6 });
+          const a = (Math.PI * 2 * i) / n + Math.random() * 0.15, ring = i % 3 === 0 ? 0.55 : 1;
+          const sp = (2.2 + Math.random() * 4.8) * big * ring;
+          parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, c: col[i % 3], r: 1.8 + Math.random() * 1.8, d: 0.008 });
         }
+        parts.push({ x, y, vx: 0, vy: 0, life: 1, c: '#ffffff', r: 38 * big, d: 0.09, flash: true });
       }
-      const shots = [[.3,.30,0],[.7,.24,350],[.5,.38,700],[.22,.45,1100],[.8,.42,1400],[.5,.22,1800]];
+      const shots = [[.5,.28,0],[.25,.34,250],[.75,.30,500],[.4,.20,800],[.62,.40,1000],[.15,.50,1300],[.85,.46,1500],[.5,.34,1800],[.3,.22,2100],[.7,.20,2300],[.2,.38,2600],[.8,.34,2800],[.5,.18,3100],[.38,.46,3300],[.62,.26,3500],[.5,.30,3900],[.25,.26,4000],[.75,.26,4100]];
       const t0 = performance.now(); let fired = 0;
       (function frame(now) {
         const el = now - t0;
         while (fired < shots.length && el >= shots[fired][2]) { burst(W * shots[fired][0], H * shots[fired][1]); fired++; }
         ctx.clearRect(0, 0, W, H);
-        ctx.globalCompositeOperation = 'lighter';
+        if (el < 4600 && Math.random() < 0.55) {
+          parts.push({ x: Math.random() * W, y: -8, vx: (Math.random() - 0.5) * 1.4, vy: 1.2 + Math.random() * 1.8, life: 1, c: palette[Math.floor(Math.random() * 6)], r: 3 + Math.random() * 3, d: 0.0035, conf: true, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3 });
+        }
         for (let i = parts.length - 1; i >= 0; i--) {
           const q = parts[i];
-          q.x += q.vx; q.y += q.vy; q.vy += 0.045; q.vx *= 0.985; q.vy *= 0.985; q.life -= 0.012;
-          if (q.life <= 0) { parts.splice(i, 1); continue; }
-          ctx.globalAlpha = Math.max(0, q.life);
+          q.x += q.vx; q.y += q.vy; q.life -= q.d;
+          if (q.conf) { q.vx += Math.sin(q.y * 0.03) * 0.04; q.rot += q.vr; }
+          else if (!q.flash) { q.vy += 0.05; q.vx *= 0.986; q.vy *= 0.986; }
+          if (q.life <= 0 || q.y > H + 20) { parts.splice(i, 1); continue; }
+          ctx.globalAlpha = Math.max(0, q.flash ? q.life * 0.5 : Math.min(1, q.life * 1.4));
           ctx.fillStyle = q.c;
-          ctx.beginPath(); ctx.arc(q.x, q.y, q.r * (0.5 + q.life * 0.6), 0, 6.283); ctx.fill();
+          if (q.flash) { ctx.globalCompositeOperation = 'lighter'; ctx.beginPath(); ctx.arc(q.x, q.y, q.r * (2 - q.life), 0, 6.283); ctx.fill(); }
+          else if (q.conf) { ctx.globalCompositeOperation = 'source-over'; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.fillRect(-q.r, -q.r * 0.5, q.r * 2, q.r); ctx.restore(); }
+          else { ctx.globalCompositeOperation = 'lighter'; ctx.beginPath(); ctx.arc(q.x, q.y, q.r * (0.5 + q.life * 0.6), 0, 6.283); ctx.fill(); }
         }
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
         if (fired < shots.length || parts.length) requestAnimationFrame(frame); else cv.remove();
       })(t0);
     }
