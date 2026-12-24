@@ -53,7 +53,18 @@ button.btn-pri .rip{background:radial-gradient(circle,rgba(255,255,255,.9),rgba(
 body :is(button,select,input,textarea):focus-visible{outline:3px solid var(--pri);outline-offset:2px}
 /* 卡片 */
 main .bg-white:is(.rounded-xl,.rounded-2xl){background:var(--glass);border-color:rgba(255,255,255,.85);box-shadow:var(--glass-sh)}
-main #itemList > div{box-shadow:var(--glass-sh);border-color:rgba(255,255,255,.8)}
+/* 品項卡片：保留各公司的左側色條，並把整張卡片填上該公司色的霧面玻璃 */
+main #itemList > div{box-shadow:var(--glass-sh);border-top-color:rgba(255,255,255,.85);border-right-color:rgba(255,255,255,.85);border-bottom-color:rgba(255,255,255,.85);background:linear-gradient(155deg,rgba(var(--t,255,255,255),.34),rgba(var(--t,255,255,255),.14)),var(--glass)}
+main #itemList > div.border-l-sky-500{--t:14,165,233;border-left-color:rgb(14,165,233)}
+main #itemList > div.border-l-violet-500{--t:139,92,246;border-left-color:rgb(139,92,246)}
+main #itemList > div.border-l-amber-500{--t:245,158,11;border-left-color:rgb(245,158,11)}
+main #itemList > div.border-l-emerald-500{--t:16,185,129;border-left-color:rgb(16,185,129)}
+main #itemList > div.border-l-rose-500{--t:244,63,94;border-left-color:rgb(244,63,94)}
+main #itemList > div.border-l-cyan-500{--t:6,182,212;border-left-color:rgb(6,182,212)}
+main #itemList > div.border-l-orange-500{--t:249,115,22;border-left-color:rgb(249,115,22)}
+main #itemList > div.border-l-indigo-500{--t:99,102,241;border-left-color:rgb(99,102,241)}
+main #itemList > div.border-l-slate-300{--t:100,116,139;border-left-color:rgb(100,116,139)}
+main #itemList > div.bg-rose-50\/40{--t:244,63,94}
 main :is(.text-slate-500,.text-slate-400){color:#5b4a82}
 main :is(.border-slate-100,.border-slate-200){border-color:rgba(76,29,149,.14)}
 main button.bg-white:is(.rounded-xl,.rounded-lg){background:var(--glass)}
