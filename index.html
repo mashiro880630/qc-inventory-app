@@ -23,6 +23,12 @@
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     body { -webkit-tap-highlight-color: transparent; }
 
+    .celebrate-toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:10000;padding:10px 20px;border-radius:999px;font-weight:800;font-size:15px;color:#fff;background:linear-gradient(135deg,#f59e0b,#ec4899 55%,#8b5cf6);box-shadow:0 10px 30px rgba(139,92,246,.45);white-space:nowrap;animation:celIn .5s cubic-bezier(.2,1.4,.4,1) both;transition:opacity .5s,transform .5s}
+    .celebrate-toast.out{opacity:0;transform:translateX(-50%) translateY(-12px)}
+    @keyframes celIn{from{opacity:0;transform:translateX(-50%) translateY(-18px) scale(.8)}to{opacity:1;transform:translateX(-50%)}}
+    .cp-fill.cp-done{background-image:linear-gradient(90deg,rgba(255,255,255,0) 0,rgba(255,255,255,.55) 50%,rgba(255,255,255,0) 100%);background-size:60% 100%;background-repeat:no-repeat;animation:cpShine 2.4s linear infinite;box-shadow:0 0 10px rgba(251,191,36,.7)}
+    @keyframes cpShine{from{background-position:-60% 0}to{background-position:160% 0}}
+    @media (prefers-reduced-motion:reduce){.cp-fill.cp-done{animation:none}}
   </style>
   <style id="glassTheme">
 /* ===== 玻璃風格（紫色）：只改外觀，不改功能 ===== */
@@ -2938,13 +2944,15 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
         if (tot === 0) return '';
         const pct = Math.round((done / tot) * 100);
         const label = currentRole === 'qc' ? '已檢查' : '採購鎖定';
+        const isDone = done === tot;
+        checkCompanyCelebrate(comp, isDone);
         return `
           <button type="button" onclick="filterByCompany('${jsStr(comp)}')" class="w-full text-left block">
             <div class="flex items-center justify-between gap-2 text-xs mb-1">
               <span class="flex items-center gap-1.5 min-w-0 font-bold text-slate-700"><span class="w-2.5 h-2.5 rounded-full ${theme.dot} shrink-0"></span><span class="truncate">${escapeHtml(comp)}</span></span>
-              <span class="shrink-0 font-black text-slate-800">${pct}%</span>
+              <span class="shrink-0 font-black ${isDone ? 'text-emerald-600' : 'text-slate-800'}">${isDone ? '<i class="fa-solid fa-circle-check"></i> 完成' : pct + '%'}</span>
             </div>
-            <div class="cp-bar h-2.5 rounded-full bg-slate-200/70 overflow-hidden"><div class="cp-fill h-full rounded-full ${theme.dot}" style="width:${pct}%;transition:width .5s ease"></div></div>
+            <div class="cp-bar h-2.5 rounded-full bg-slate-200/70 overflow-hidden"><div class="cp-fill ${isDone ? 'cp-done' : ''} h-full rounded-full ${theme.dot}" style="width:${pct}%;transition:width .5s ease"></div></div>
             <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500 mt-1"><span>${label} ${done} / ${tot} 筆</span>${extra}</div>
           </button>`;
       }).join('');
@@ -2988,6 +2996,71 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
         </div>
         ${companyProgressHtml}
       `;
+    }
+
+    // ===== 單一公司完成盤點 → 煙火慶祝 =====
+    const companyDoneState = {};
+    function checkCompanyCelebrate(comp, isDone) {
+      const key = currentRole + '|' + comp;
+      const prev = companyDoneState[key];
+      companyDoneState[key] = isDone;
+      if (prev === false && isDone) {
+        setTimeout(() => celebrateCompany(comp), 350);
+      }
+    }
+    function celebrateCompany(comp) {
+      const theme = getCompanyTheme(comp);
+      let base = '#f59e0b';
+      try {
+        const probe = document.createElement('span');
+        probe.className = theme.dot; probe.style.display = 'none';
+        document.body.appendChild(probe);
+        base = getComputedStyle(probe).backgroundColor || base;
+        probe.remove();
+      } catch (e) {}
+      const t = document.createElement('div');
+      t.className = 'celebrate-toast';
+      t.innerHTML = '<i class="fa-solid fa-champagne-glasses"></i> ' + escapeHtml(comp) + ' 盤點完成！';
+      document.body.appendChild(t);
+      setTimeout(() => t.classList.add('out'), 3200);
+      setTimeout(() => t.remove(), 3800);
+      if (prefersReducedMotion()) return;
+      launchFireworks(base);
+    }
+    function launchFireworks(baseColor) {
+      const cv = document.createElement('canvas');
+      cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999';
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const W = window.innerWidth, H = window.innerHeight;
+      cv.width = W * dpr; cv.height = H * dpr;
+      document.body.appendChild(cv);
+      const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
+      const palette = [baseColor, '#fbbf24', '#f472b6', '#60a5fa', '#34d399', '#ffffff'];
+      const parts = [];
+      function burst(x, y) {
+        const n = 46, col = [baseColor, palette[1 + Math.floor(Math.random() * 5)]];
+        for (let i = 0; i < n; i++) {
+          const a = (Math.PI * 2 * i) / n + Math.random() * 0.2, sp = 1.6 + Math.random() * 3.4;
+          parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, c: col[i % 2], r: 1.6 + Math.random() * 1.6 });
+        }
+      }
+      const shots = [[.3,.30,0],[.7,.24,350],[.5,.38,700],[.22,.45,1100],[.8,.42,1400],[.5,.22,1800]];
+      const t0 = performance.now(); let fired = 0;
+      (function frame(now) {
+        const el = now - t0;
+        while (fired < shots.length && el >= shots[fired][2]) { burst(W * shots[fired][0], H * shots[fired][1]); fired++; }
+        ctx.clearRect(0, 0, W, H);
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = parts.length - 1; i >= 0; i--) {
+          const q = parts[i];
+          q.x += q.vx; q.y += q.vy; q.vy += 0.045; q.vx *= 0.985; q.vy *= 0.985; q.life -= 0.012;
+          if (q.life <= 0) { parts.splice(i, 1); continue; }
+          ctx.globalAlpha = Math.max(0, q.life);
+          ctx.fillStyle = q.c;
+          ctx.beginPath(); ctx.arc(q.x, q.y, q.r * (0.5 + q.life * 0.6), 0, 6.283); ctx.fill();
+        }
+        if (fired < shots.length || parts.length) requestAnimationFrame(frame); else cv.remove();
+      })(t0);
     }
 
     function filterByCompany(name) {
