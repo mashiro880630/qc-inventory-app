@@ -24,6 +24,59 @@
     body { -webkit-tap-highlight-color: transparent; }
 
   </style>
+  <style id="glassTheme">
+/* ===== 玻璃風格（紫色）：只改外觀，不改功能 ===== */
+:root{--ink:#1e1236;--sub:#52407a;--pri:#6d28d9;
+  --glass:linear-gradient(155deg,rgba(255,255,255,.78),rgba(255,255,255,.42));
+  --glass-sh:inset 0 1px 0 #fff,inset 0 -8px 14px -10px rgba(76,29,149,.18),0 5px 14px -6px rgba(60,20,120,.3);
+  --pri-g:linear-gradient(160deg,#8b5cf6,#5b21b6)}
+html{background:#efeaff}
+body#appBody{background:transparent !important;color:var(--ink);-webkit-tap-highlight-color:transparent}
+body#appBody::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(75% 38% at 8% 12%,#c4b5fd 0,transparent 70%),radial-gradient(70% 36% at 100% 34%,#a5b4fc 0,transparent 70%),radial-gradient(80% 40% at 0 72%,#e9d5ff 0,transparent 72%),radial-gradient(80% 36% at 92% 100%,#a78bfa 0,transparent 72%)}
+/* 頂部列 */
+#appHeader{background:rgba(236,230,255,.95) !important;color:var(--ink);border-bottom:1px solid rgba(255,255,255,.8);box-shadow:0 4px 14px -8px rgba(60,20,120,.4) !important}
+#appHeader h1{color:var(--ink)}
+#appHeader select{background:var(--glass) !important;color:var(--ink) !important;border:1px solid rgba(255,255,255,.9) !important;box-shadow:var(--glass-sh)}
+#appHeader button[title="登出"]{background:var(--glass) !important;color:var(--ink) !important;border:1px solid rgba(255,255,255,.9);box-shadow:var(--glass-sh)}
+#appHeader button.bg-emerald-600{background:var(--pri-g) !important;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 14px -7px rgba(60,20,120,.7)}
+#adminMenuToggleBtn{background:linear-gradient(160deg,#fbbf24,#d97706) !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 5px 12px -6px rgba(120,60,0,.7) !important}
+#adminDropdownMenu{background:rgba(255,255,255,.93);-webkit-backdrop-filter:blur(20px) saturate(160%);backdrop-filter:blur(20px) saturate(160%);border-color:rgba(255,255,255,.95);border-radius:16px}
+/* 按壓回饋 */
+body button{touch-action:manipulation;-webkit-user-select:none;user-select:none;transition:transform .38s cubic-bezier(.2,1.9,.4,1),box-shadow .2s,background-color .2s,color .2s}
+body button.down{transform:scale(.93);transition-duration:.07s}
+.rip-box{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none}
+.rip{position:absolute;width:20px;height:20px;margin:-10px;border-radius:50%;background:radial-gradient(circle,rgba(124,58,237,.45),rgba(124,58,237,.1) 70%);animation:rip .6s ease-out forwards}
+button:is([class*="bg-indigo-"],[class*="bg-emerald-"],[class*="bg-teal-"],[class*="bg-amber-"],[class*="bg-rose-"],[class*="bg-slate-8"],[class*="bg-purple-"]):not([class*="/"]) .rip,
+button.btn-pri .rip{background:radial-gradient(circle,rgba(255,255,255,.9),rgba(255,255,255,.15) 70%)}
+@keyframes rip{from{transform:scale(0);opacity:1}to{transform:scale(22);opacity:0}}
+body :is(button,select,input,textarea):focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+/* 卡片 */
+main .bg-white:is(.rounded-xl,.rounded-2xl){background:var(--glass);border-color:rgba(255,255,255,.85);box-shadow:var(--glass-sh)}
+main #itemList > div{box-shadow:var(--glass-sh);border-color:rgba(255,255,255,.8)}
+main :is(.text-slate-500,.text-slate-400){color:#5b4a82}
+main :is(.border-slate-100,.border-slate-200){border-color:rgba(76,29,149,.14)}
+main button.bg-white:is(.rounded-xl,.rounded-lg){background:var(--glass)}
+main :is(select,input:not([type=checkbox]):not([type=radio]),textarea):not(:disabled){background-color:rgba(255,255,255,.72);border-color:rgba(255,255,255,.95);box-shadow:var(--glass-sh)}
+main :is(select,input:not([type=checkbox])){min-height:36px}
+/* 主要按鈕 */
+:is(main,.glass-modal) button:is(.bg-indigo-600,.bg-emerald-600,.bg-teal-600,.bg-sky-600,.bg-slate-800,.bg-purple-600,.bg-purple-700,.bg-amber-600,.bg-rose-600){background-image:linear-gradient(170deg,rgba(255,255,255,.3),rgba(255,255,255,0) 45%,rgba(20,0,50,.18));box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 14px -7px rgba(40,10,90,.7)}
+:is(main,.glass-modal,#loginOverlay) button.bg-indigo-600{background-color:#6d28d9}
+:is(main,.glass-modal,#loginOverlay) button.bg-indigo-600:hover{background-color:#5b21b6}
+main button.bg-slate-100,main button.bg-slate-50{background:var(--glass);border:1px solid rgba(255,255,255,.85);box-shadow:var(--glass-sh)}
+/* 彈出視窗 */
+:is(#addItemModal,#exportModal,#auditLogModal,#personnelModal,#importModal){background:rgba(30,10,60,.4) !important;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+:is(#addItemModal,#exportModal,#auditLogModal,#personnelModal,#importModal) > div{background:rgba(255,255,255,.9) !important;border:1px solid rgba(255,255,255,.95) !important;border-radius:24px !important;-webkit-backdrop-filter:blur(26px) saturate(170%);backdrop-filter:blur(26px) saturate(170%)}
+/* 登入畫面 */
+#loginOverlay{background:radial-gradient(70% 40% at 10% 10%,rgba(196,181,253,.9),transparent 70%),radial-gradient(70% 40% at 95% 90%,rgba(129,140,248,.8),transparent 70%),rgba(30,16,70,.92) !important;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#loginOverlay > div{background:rgba(255,255,255,.9);border:1px solid rgba(255,255,255,.95);border-radius:24px;-webkit-backdrop-filter:blur(26px) saturate(170%);backdrop-filter:blur(26px) saturate(170%)}
+@media (prefers-reduced-motion:reduce){.rip{animation:none;display:none}body button{transition:none}}
+/* 窄螢幕：頂部列按鈕換行，避免「匯出」被切掉 */
+@media (max-width:480px){
+  #appHeader > div{flex-wrap:wrap;row-gap:6px}
+  #appHeader > div > div:last-child{margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+}
+  </style>
 </head>
 <body id="appBody" class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col justify-between transition-colors duration-300">
   <!-- 登入畫面 (Firebase Authentication，未登入不載入資料) -->
@@ -3436,6 +3489,27 @@
       XLSX.utils.book_append_sheet(wb, ws, '盤點主檔匯入範例');
       XLSX.writeFile(wb, '盤點主檔匯入範例.xlsx');
     }
+  </script>
+  <script>
+// 按壓回饋：下沉、亮光從手指位置散開、放開彈回（純視覺，不影響按鈕功能）
+(function(){
+  document.addEventListener('pointerdown', function(e){
+    var b = e.target.closest && e.target.closest('button');
+    if (!b || b.disabled) return;
+    b.classList.add('down');
+    try {
+      if (getComputedStyle(b).position === 'static') b.style.position = 'relative';
+      var box = document.createElement('span'); box.className = 'rip-box';
+      var s = document.createElement('i'); s.className = 'rip';
+      var r = b.getBoundingClientRect();
+      s.style.left = (e.clientX - r.left) + 'px'; s.style.top = (e.clientY - r.top) + 'px';
+      box.appendChild(s); b.appendChild(box);
+      setTimeout(function(){ box.remove(); }, 650);
+    } catch (err) {}
+    var up = function(){ b.classList.remove('down'); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up); };
+    document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+  }, { passive: true });
+})();
   </script>
 </body>
 </html>
