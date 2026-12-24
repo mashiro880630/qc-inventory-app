@@ -2293,7 +2293,6 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
                     </div>
 
                     <div>
-                      <label class="block text-[11px] font-bold text-amber-900 mb-0.5">採購覆核說明：</label>
                       <input type="text" value="${escapeHtml(item.buyerNote || '')}" ${!canEditBuyer ? 'disabled' : ''} placeholder="採購對接說明 (如: 正式盤點差異原因、安排退貨、通知廠商補發...)" onblur="updateItemField('${jsStr(item.id)}', 'buyerNote', this.value)" class="w-full border border-amber-300 rounded p-1.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-amber-500 disabled:bg-amber-100/60 disabled:text-slate-500">
                     </div>
                   </div>
