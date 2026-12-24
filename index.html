@@ -70,6 +70,16 @@
       .celebrate-toast{top:calc(70px + env(safe-area-inset-top));max-width:92vw;white-space:normal;text-align:center}
     }
     @media (max-width:640px) and (prefers-reduced-motion:reduce){#addItemModal > div,#exportModal > div,#importModal > div,#personnelModal > div,#auditLogModal > div{animation:none}}
+    /* ===== 精簡版面：統計欄縮小、操作人員列併入標題 ===== */
+    #dashboardContainer > div.grid{display:flex !important;gap:5px !important}
+    #dashboardContainer > div.grid > button{flex:1 1 0;min-width:0;padding:4px 2px !important;border-radius:11px !important}
+    #dashboardContainer > div.grid > button > div:first-child{font-size:10px !important;line-height:1.25;white-space:nowrap;letter-spacing:-.02em;overflow:hidden;text-overflow:clip}
+    #dashboardContainer > div.grid > button > div:last-child{font-size:15px !important;line-height:1.2}
+    #dashboardContainer{margin-bottom:8px !important}
+    #operatorBar select{max-width:none}
+    .cp-ringcard{padding:4px;border-radius:14px;transition:background .2s}
+    .cp-ringcard:active{background:rgba(99,102,241,.08)}
+    .cp-ringcard.cp-ring-done svg{filter:drop-shadow(0 0 5px rgba(16,185,129,.55))}
   </style>
   <style id="glassTheme">
 /* ===== 玻璃風格（紫色）：只改外觀，不改功能 ===== */
@@ -261,26 +271,20 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
           </button>
         </div>
       </div>
+    <!-- 操作人員列（由登入帳號自動決定，不可切換）：整合在標題列下方 -->
+    <div id="operatorBar" class="max-w-4xl mx-auto px-3 pb-2 flex items-center gap-1.5 text-xs">
+      <i class="fa-solid fa-clipboard-user text-indigo-600 shrink-0" title="當前操作人員"></i>
+      <select id="auditorSelect" onchange="handleAuditorChange(this.value)" disabled title="操作人員由登入帳號決定" class="bg-slate-100 border border-slate-300 text-slate-800 text-xs rounded-lg block min-w-0 flex-1 px-2 py-1 font-medium cursor-not-allowed">
+      </select>
+      <span id="roleBadge" class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold shrink-0 whitespace-nowrap">品管人員模式</span>
+      <span class="flex items-center gap-1 shrink-0 whitespace-nowrap"><span id="syncStatus" class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span><span id="savedTimeNotice" class="font-semibold text-slate-700 text-[11px]">連線中</span></span>
+    </div>
     </header>
 
     <main class="max-w-4xl mx-auto px-3 pt-3">
       <!-- 全域鎖定提示條 -->
       <div id="globalLockNotice" class="hidden bg-amber-500 text-white font-bold text-xs p-2.5 rounded-xl shadow-sm mb-3 flex items-center justify-between">
         <span><i class="fa-solid fa-lock mr-1.5"></i> 【系統已全域鎖定】管理員已封存盤點資料，所有輸入與修改功能均已停用 (唯讀模式)。</span>
-      </div>
-
-      <!-- 操作人員由登入帳號自動決定，不可切換成其他人 -->
-      <div class="bg-white rounded-xl shadow-sm p-3 mb-3 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2 w-full sm:w-auto">
-          <label class="text-xs font-bold text-slate-600 shrink-0"><i class="fa-solid fa-clipboard-user text-indigo-600 mr-1"></i>當前操作人員：</label>
-          <select id="auditorSelect" onchange="handleAuditorChange(this.value)" disabled title="操作人員由登入帳號決定" class="bg-slate-100 border border-slate-300 text-slate-800 text-sm rounded-lg block w-full p-2 font-medium cursor-not-allowed">
-          </select>
-        </div>
-        <div class="text-xs text-slate-500 flex items-center gap-2">
-          <span id="roleBadge" class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">品管人員模式</span>
-          <span id="syncStatus" class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
-          <span id="savedTimeNotice" class="font-semibold text-slate-700">連線中</span>
-        </div>
       </div>
 
       <!-- 動態儀表板 Dashboard (依不同部門權限顯示專屬統計數據，點擊可直接篩選) -->
@@ -3005,27 +3009,39 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
         const label = currentRole === 'qc' ? '已檢查' : '採購鎖定';
         const isDone = done === tot;
         checkCompanyCelebrate(comp, isDone);
+        const hexMap = { sky:'#0ea5e9', violet:'#8b5cf6', amber:'#f59e0b', emerald:'#10b981', rose:'#f43f5e', cyan:'#06b6d4', orange:'#f97316', indigo:'#6366f1' };
+        const hm = /bg-([a-z]+)-\d+/.exec(theme.dot || '');
+        const col = (hm && hexMap[hm[1]]) || '#94a3b8';
+        const ring = (r, w, val, color) => { const c = 2 * Math.PI * r; return `<circle cx="36" cy="36" r="${r}" fill="none" stroke="rgba(100,116,139,.18)" stroke-width="${w}"/><circle cx="36" cy="36" r="${r}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="${val > 0 ? 'round' : 'butt'}" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(c * (1 - Math.max(0, Math.min(100, val)) / 100)).toFixed(2)}" transform="rotate(-90 36 36)"/>`; };
+        let inner = '';
+        if (currentRole === 'admin' && qcList.length > 0) {
+          const qd2 = qcList.filter(i => !!i.audited).length;
+          inner = ring(18, 5, Math.round(qd2 / qcList.length * 100), '#4f46e5');
+        }
         return `
-          <button type="button" onclick="filterByCompany('${jsStr(comp)}')" class="w-full text-left block">
-            <div class="flex items-center justify-between gap-2 text-xs mb-1">
-              <span class="flex items-center gap-1.5 min-w-0 font-bold text-slate-700"><span class="w-2.5 h-2.5 rounded-full ${theme.dot} shrink-0"></span><span class="truncate">${escapeHtml(comp)}</span></span>
-              <span class="shrink-0 font-black ${isDone ? 'text-emerald-600' : 'text-slate-800'}">${isDone ? '<i class="fa-solid fa-circle-check"></i> 完成' : pct + '%'}</span>
-            </div>
-            <div class="cp-bar h-2.5 rounded-full bg-slate-200/70 overflow-hidden"><div class="cp-fill ${isDone ? 'cp-done' : ''} h-full rounded-full ${theme.dot}" style="width:${pct}%;transition:width .5s ease"></div></div>
-            <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500 mt-1"><span>${label} ${done} / ${tot} 筆</span>${extra}</div>
+          <button type="button" onclick="filterByCompany('${jsStr(comp)}')" class="cp-ringcard text-left flex items-center gap-2.5 min-w-0 ${isDone ? 'cp-ring-done' : ''}">
+            <span class="relative shrink-0" style="width:68px;height:68px">
+              <svg viewBox="0 0 72 72" width="68" height="68">${ring(29, 7, pct, isDone ? '#10b981' : col)}${inner}</svg>
+              <span class="absolute inset-0 flex items-center justify-center text-[13px] font-black ${isDone ? 'text-emerald-600' : 'text-slate-800'}">${isDone ? '<i class="fa-solid fa-check"></i>' : pct + '%'}</span>
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="flex items-center gap-1.5 text-xs font-bold text-slate-700"><span class="w-2.5 h-2.5 rounded-full ${theme.dot} shrink-0"></span><span class="truncate">${escapeHtml(comp)}</span></span>
+              <span class="block text-[11px] text-slate-500 mt-0.5">${label} ${done} / ${tot}</span>
+              ${currentRole === 'admin' ? `<span class="block text-[11px] text-indigo-600 font-semibold">品管 ${qcList.filter(i => !!i.audited).length} / ${qcList.length}</span>` : (extra ? `<span class="block text-[11px]">${extra}</span>` : '')}
+            </span>
           </button>`;
       }).join('');
       const companyProgressHtml = companyRows ? `
-        <div class="mt-3 pt-3 border-t border-slate-200/70 space-y-3">
-          <div class="text-xs font-bold text-slate-600 flex items-center gap-1.5"><i class="fa-solid fa-building"></i>各公司進度</div>
-          ${companyRows}
+        <div class="mt-3 pt-3 border-t border-slate-200/70 space-y-2">
+          <div class="text-xs font-bold text-slate-600 flex items-center gap-1.5"><i class="fa-solid fa-building"></i>各公司進度${currentRole === 'admin' ? '<span class="font-normal text-[10px] text-slate-500 ml-1">外圈：採購鎖定 · 內圈：品管</span>' : ''}</div>
+          <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${companyRows}</div>
         </div>` : '';
 
       dashEl.innerHTML = dashHtml;
       progEl.innerHTML = `
         <div class="flex items-center gap-4">
-          <div class="relative w-20 h-20 shrink-0 flex items-center justify-center">
-            <svg class="w-20 h-20" viewBox="0 0 80 80">
+          <div class="relative w-16 h-16 shrink-0 flex items-center justify-center">
+            <svg class="w-16 h-16" viewBox="0 0 80 80">
               <defs>
                 <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="100%">
                   <stop offset="0%" stop-color="${ringTheme.startColor}" />
@@ -3042,7 +3058,7 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
                 transform="rotate(-90 40 40)"
                 style="transition: stroke-dashoffset 0.4s ease;" />
             </svg>
-            <span class="absolute text-base font-black text-slate-800 tracking-tight">${clampedPercent}%</span>
+            <span class="absolute text-sm font-black text-slate-800 tracking-tight">${clampedPercent}%</span>
           </div>
 
           <div class="flex-1 min-w-0 space-y-1">
