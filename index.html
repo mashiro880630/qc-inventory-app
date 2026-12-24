@@ -1825,14 +1825,14 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
     function prefersReducedMotion() {
       return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     }
-    function animateExpBody(body, opening, delay) {
+    function animateExpBody(body, opening, delay, dur) {
       if (!body || !body.animate || prefersReducedMotion()) return Promise.resolve();
       const h = body.getBoundingClientRect().height;
       const frames = opening
         ? [{ height: '0px', opacity: 0, transform: 'translateY(-10px)' }, { height: h + 'px', opacity: 1, transform: 'translateY(0)' }]
         : [{ height: h + 'px', opacity: 1, transform: 'translateY(0)' }, { height: '0px', opacity: 0, transform: 'translateY(-10px)' }];
       body.style.overflow = 'hidden';
-      const anim = body.animate(frames, { duration: opening ? 420 : 300, delay: delay || 0, easing: 'cubic-bezier(.22,.8,.24,1)', fill: opening ? 'none' : 'forwards' });
+      const anim = body.animate(frames, { duration: dur || (opening ? 420 : 300), delay: delay || 0, easing: 'cubic-bezier(.22,.8,.24,1)', fill: opening ? 'none' : 'forwards' });
       return anim.finished.catch(() => {}).then(() => { if (opening) body.style.overflow = ''; });
     }
 
@@ -1843,10 +1843,35 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
         if (body) animateExpBody(body, false).then(() => renderItemList());
         else renderItemList();
       } else {
+        // 手風琴：一次只展開一張，打開新的就先收合其他已展開的
+        const others = [...expandedItemIds].filter(x => x !== id);
+        const otherBodies = others.map(x => getExpBody(x)).filter(Boolean);
+        others.forEach(x => expandedItemIds.delete(x));
+        if (others.length > 0 && isAllExpanded) {
+          isAllExpanded = false;
+          document.getElementById('expandAllBtnText').innerText = '展開本頁';
+          document.getElementById('expandAllIcon').className = 'fa-solid fa-angles-down';
+        }
         expandedItemIds.add(id);
-        renderItemList();
-        animateExpBody(getExpBody(id), true);
-        fetchItemAuditLogs(id);
+        const openNew = () => {
+          renderItemList();
+          animateExpBody(getExpBody(id), true);
+          fetchItemAuditLogs(id);
+          // 若卡片頂端被固定的頂部列擋住，輕輕捲回可見位置
+          requestAnimationFrame(() => {
+            const card = [...document.querySelectorAll('#itemList > div[data-item-id]')].find(c => c.getAttribute('data-item-id') === id);
+            const hdr = document.getElementById('appHeader');
+            if (card) {
+              const top = card.getBoundingClientRect().top - ((hdr ? hdr.getBoundingClientRect().height : 0) + 8);
+              if (top < 0) window.scrollBy({ top: top, behavior: 'smooth' });
+            }
+          });
+        };
+        if (otherBodies.length > 0) {
+          Promise.all(otherBodies.map(b => animateExpBody(b, false, 0, 220))).then(openNew);
+        } else {
+          openNew();
+        }
       }
     }
 
