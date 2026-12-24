@@ -1705,11 +1705,16 @@ main button.bg-slate-100,main button.bg-slate-50{background:var(--glass);border:
       select.value = locations.includes(currentVal) ? currentVal : 'all';
     }
 
+    // 包材不需品管檢查：類別為「包材」的品項，品管畫面、品管進度與品管報表都排除
+    function isQcExempt(item) {
+      return ((item && item.category) || '').trim() === '包材';
+    }
+
     function updateCategoryFilterOptions() {
       const select = document.getElementById('categoryFilter');
       if (!select) return;
       const currentVal = select.value;
-      const categories = [...new Set(inventoryData.map(i => (i.category || '').trim()).filter(Boolean))];
+      const categories = [...new Set(inventoryData.filter(i => currentRole !== 'qc' || !isQcExempt(i)).map(i => (i.category || '').trim()).filter(Boolean))];
 
       select.innerHTML = `<option value="all">全部類別</option>` +
         categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
@@ -1805,6 +1810,7 @@ main button.bg-slate-100,main button.bg-slate-50{background:var(--glass);border:
       const sortMode = document.getElementById('sortSelect')?.value || 'default';
 
       const filtered = inventoryData.filter(item => {
+        if (currentRole === 'qc' && isQcExempt(item)) return false;
         const matchesSearch = (item.sku || '').toLowerCase().includes(search) || 
                               (item.name || '').toLowerCase().includes(search) || 
                               (item.category || '').toLowerCase().includes(search) || 
@@ -1821,10 +1827,10 @@ main button.bg-slate-100,main button.bg-slate-50{background:var(--glass);border:
         const hasDiscrepancy = (diff !== 0);
         const expInfo = getExpirationInfo(item.expDate);
         
-        if (filter === 'pending_qc') matchesStatus = !item.audited;
-        else if (filter === 'completed_qc') matchesStatus = !!item.audited;
-        else if (filter === 'normal_qc') matchesStatus = !!item.audited && item.condition === 'normal';
-        else if (filter === 'abnormal') matchesStatus = !!item.audited && item.condition === 'abnormal';
+        if (filter === 'pending_qc') matchesStatus = !item.audited && !isQcExempt(item);
+        else if (filter === 'completed_qc') matchesStatus = !!item.audited && !isQcExempt(item);
+        else if (filter === 'normal_qc') matchesStatus = !!item.audited && item.condition === 'normal' && !isQcExempt(item);
+        else if (filter === 'abnormal') matchesStatus = !!item.audited && item.condition === 'abnormal' && !isQcExempt(item);
         else if (filter === 'unlocked_buyer') matchesStatus = !item.lockedByBuyer;
         else if (filter === 'locked_buyer') matchesStatus = !!item.lockedByBuyer;
         else if (filter === 'discrepancy') matchesStatus = hasDiscrepancy;
@@ -2420,6 +2426,7 @@ main button.bg-slate-100,main button.bg-slate-50{background:var(--glass);border:
       if (isGlobalLocked) return;
       const item = inventoryData.find(i => i.id === id);
       if (!item) return;
+      if (currentRole === 'qc' && isQcExempt(item)) return;
 
       const oldCond = item.condition || '';
       const updates = { condition: cond };
@@ -2483,6 +2490,7 @@ main button.bg-slate-100,main button.bg-slate-50{background:var(--glass);border:
       if (isGlobalLocked) return;
       const item = inventoryData.find(i => i.id === id);
       if (!item) return;
+      if (currentRole === 'qc' && isQcExempt(item)) { alert('包材不需品管檢查'); return; }
 
       if (!item.condition) {
         alert('【請選擇品質性狀】必須點選 PASS 或 FAIL！');
@@ -2637,10 +2645,12 @@ main button.bg-slate-100,main button.bg-slate-50{background:var(--glass);border:
 
       const currentStatusFilter = document.getElementById('statusFilter')?.value || 'all';
       const total = inventoryData.length;
-      const qcDone = inventoryData.filter(i => !!i.audited).length;
-      const qcPending = total - qcDone;
-      const normal = inventoryData.filter(i => !!i.audited && i.condition === 'normal').length;
-      const abnormal = inventoryData.filter(i => !!i.audited && i.condition === 'abnormal').length;
+      const qcItems = inventoryData.filter(i => !isQcExempt(i));
+      const qcTotal = qcItems.length;
+      const qcDone = qcItems.filter(i => !!i.audited).length;
+      const qcPending = qcTotal - qcDone;
+      const normal = qcItems.filter(i => !!i.audited && i.condition === 'normal').length;
+      const abnormal = qcItems.filter(i => !!i.audited && i.condition === 'abnormal').length;
       const buyerLocked = inventoryData.filter(i => !!i.lockedByBuyer).length;
       const buyerPending = total - buyerLocked;
       const discrepancy = inventoryData.filter(i => calcDiscrepancy(getFinalActualQty(i), i.systemQty) !== 0).length;
@@ -2659,10 +2669,10 @@ main button.bg-slate-100,main button.bg-slate-50{background:var(--glass);border:
       };
 
       if (currentRole === 'qc') {
-        percent = total > 0 ? Math.round((qcDone / total) * 100) : 0;
+        percent = qcTotal > 0 ? Math.round((qcDone / qcTotal) * 100) : 0;
         progTitle = '品管檢查進度';
-        progSub = `已檢查 ${qcDone} / ${total} 筆`;
-        progRemainText = total === 0 ? '尚未匯入盤點品項' : (qcPending === 0 ? '已全數完成品管檢查' : `尚有 ${qcPending} 筆待檢查（正常 ${normal} · 異常 ${abnormal}）`);
+        progSub = `已檢查 ${qcDone} / ${qcTotal} 筆`;
+        progRemainText = qcTotal === 0 ? '尚未匯入盤點品項' : (qcPending === 0 ? '已全數完成品管檢查' : `尚有 ${qcPending} 筆待檢查（正常 ${normal} · 異常 ${abnormal}）`);
         ringTheme = {
           startColor: '#a5b4fc',
           endColor: '#3730a3',
@@ -2675,7 +2685,7 @@ main button.bg-slate-100,main button.bg-slate-50{background:var(--glass);border:
           <div class="grid grid-cols-5 gap-1.5 sm:gap-2 text-center">
             <button type="button" onclick="filterByDashboardStatus('all')" class="bg-white p-2 rounded-xl border ${currentStatusFilter === 'all' ? 'border-slate-500 ring-2 ring-slate-300' : 'border-slate-200 hover:border-slate-400'} shadow-sm cursor-pointer transition">
               <div class="text-[11px] sm:text-xs text-slate-500">總品項</div>
-              <div class="text-base sm:text-lg font-black text-slate-800">${total}</div>
+              <div class="text-base sm:text-lg font-black text-slate-800">${qcTotal}</div>
             </button>
             <button type="button" onclick="filterByDashboardStatus('pending_qc')" class="bg-white p-2 rounded-xl border ${currentStatusFilter === 'pending_qc' ? 'border-slate-500 ring-2 ring-slate-300' : 'border-slate-200 hover:border-slate-400'} shadow-sm bg-slate-50/60 cursor-pointer transition">
               <div class="text-[11px] sm:text-xs text-slate-600 font-semibold">待檢查</div>
@@ -3227,7 +3237,7 @@ main button.bg-slate-100,main button.bg-slate-50{background:var(--glass);border:
       const adminOption = document.getElementById('adminExportLogOption');
 
       const companies = [...new Set(inventoryData.map(i => (i.company || '').trim()).filter(Boolean))].sort();
-      const categories = [...new Set(inventoryData.map(i => (i.category || '').trim()).filter(Boolean))];
+      const categories = [...new Set(inventoryData.filter(i => currentRole !== 'qc' || !isQcExempt(i)).map(i => (i.category || '').trim()).filter(Boolean))];
 
       const currentCompFilter = document.getElementById('companyFilter')?.value || 'all';
       const currentCatFilter = document.getElementById('categoryFilter')?.value || 'all';
@@ -3279,6 +3289,7 @@ main button.bg-slate-100,main button.bg-slate-50{background:var(--glass);border:
       const comp = document.getElementById('exportCompanySelect')?.value || 'all';
       const cat = document.getElementById('exportCategorySelect')?.value || 'all';
       return inventoryData.filter(item => {
+        if (currentRole === 'qc' && isQcExempt(item)) return false;
         const matchComp = (comp === 'all') || ((item.company || '').trim() === comp);
         const matchCat = (cat === 'all') || ((item.category || '').trim() === cat);
         return matchComp && matchCat;
