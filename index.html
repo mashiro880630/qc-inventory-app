@@ -2,7 +2,7 @@
 <html class="clear" lang="zh-TW">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <!-- [安全修正] 靜態網站無法設定 HTTP 標頭，以 meta 限制外掛物件、base 與表單送出目標 -->
   <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>盤點系統</title>
@@ -29,6 +29,44 @@
     .cp-fill.cp-done{background-image:linear-gradient(90deg,rgba(255,255,255,0) 0,rgba(255,255,255,.55) 50%,rgba(255,255,255,0) 100%);background-size:60% 100%;background-repeat:no-repeat;animation:cpShine 2.4s linear infinite;box-shadow:0 0 10px rgba(251,191,36,.7)}
     @keyframes cpShine{from{background-position:-60% 0}to{background-position:160% 0}}
     @media (prefers-reduced-motion:reduce){.cp-fill.cp-done{animation:none}}
+    /* ===== 手機友善模式 ===== */
+    html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+    button,select,input,label,a,summary{touch-action:manipulation}
+    .mob-only{display:none}
+    #toTopBtn{position:fixed;right:14px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:60;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.7);background:rgba(79,70,229,.88);color:#fff;font-size:16px;box-shadow:0 8px 22px rgba(79,70,229,.45);opacity:0;pointer-events:none;transform:translateY(12px);transition:opacity .25s,transform .25s}
+    #toTopBtn.show{opacity:1;pointer-events:auto;transform:none}
+    @media (max-width:640px){
+      body{padding-bottom:calc(env(safe-area-inset-bottom) + 72px)}
+      #appHeader{padding-top:env(safe-area-inset-top)}
+      .mob-only{display:inline-flex}
+      #toTopBtn.mob-only{display:block}
+      /* 輸入元件：16px 避免 iOS 聚焦時自動放大，並加大觸控面積 */
+      input[type=text],input[type=search],input[type=password],input[type=email],input[type=number],input[type=date],textarea,select{font-size:16px !important}
+      main select,main input[type=text],main input[type=search],#loginOverlay input,.fixed select,.fixed input[type=text],.fixed input[type=number],.fixed input[type=date],.fixed textarea{min-height:44px}
+      #appHeader select,#appHeader button{min-height:40px}
+      #appHeader select{font-size:13px !important}
+      #searchInput{padding-left:2.2rem !important}
+      #filterRow.mob-collapsed{display:none}
+      #filterRow{display:grid !important;grid-template-columns:1fr 1fr;gap:8px}
+      #filterRow select{width:100%}
+      #addOnSiteItemBtn,#filterToggleBtn{min-height:44px}
+      #searchInput+*{}
+      /* 按鈕與核取方塊 */
+      main button{min-height:36px}
+      #itemList input[type=checkbox],#selectAllCheckbox{width:22px !important;height:22px !important}
+      #itemList label{padding-top:2px;padding-bottom:2px}
+      #paginationControls{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));z-index:35;box-shadow:0 10px 30px rgba(49,46,129,.25)}
+      #paginationControls button{min-height:44px;padding-left:14px;padding-right:14px}
+      #paginationInfo{width:100%;text-align:center}
+      #paginationControls > div:last-child{width:100%;justify-content:space-between}
+      /* 彈出視窗改成由下往上的面板 */
+      #addItemModal,#exportModal,#importModal,#personnelModal,#auditLogModal{align-items:flex-end !important;padding:0 !important}
+      #addItemModal > div,#exportModal > div,#importModal > div,#personnelModal > div,#auditLogModal > div{max-width:none !important;width:100% !important;border-radius:22px 22px 0 0 !important;max-height:92dvh !important;overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(16px + env(safe-area-inset-bottom));animation:sheetUp .3s cubic-bezier(.2,.9,.3,1) both}
+      #auditLogModal > div{max-height:94dvh !important}
+      @keyframes sheetUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+      .celebrate-toast{top:calc(70px + env(safe-area-inset-top));max-width:92vw;white-space:normal;text-align:center}
+    }
+    @media (max-width:640px) and (prefers-reduced-motion:reduce){#addItemModal > div,#exportModal > div,#importModal > div,#personnelModal > div,#auditLogModal > div{animation:none}}
   </style>
   <style id="glassTheme">
 /* ===== 玻璃風格（紫色）：只改外觀，不改功能 ===== */
@@ -256,13 +294,14 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
             <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
             <input type="text" id="searchInput" oninput="handleFilterChange()" placeholder="搜尋產品編號、品名、類別、批號、地點或公司..." class="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-indigo-500 focus:outline-none">
           </div>
+          <button type="button" id="filterToggleBtn" onclick="toggleFilterPanel()" class="mob-only bg-slate-100 border border-slate-300 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-bold items-center gap-1 shrink-0" aria-expanded="false"><i class="fa-solid fa-sliders"></i> 篩選<span id="filterBadge" class="hidden ml-0.5 bg-indigo-600 text-white rounded-full text-[10px] leading-none px-1.5 py-1">0</span></button>
           <button type="button" id="addOnSiteItemBtn" onclick="openAddItemModal()" class="bg-teal-600 hover:bg-teal-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 shrink-0 shadow-sm transition">
             <i class="fa-solid fa-plus"></i> 新增現場品項
           </button>
         </div>
 
         <!-- 第二排：多維度下拉篩選與排序 -->
-        <div class="flex flex-wrap gap-1.5">
+        <div id="filterRow" class="flex flex-wrap gap-1.5 mob-collapsed">
           <select id="companyFilter" onchange="handleFilterChange()" class="bg-slate-50 border border-slate-300 text-xs rounded-lg px-2 py-1.5 focus:outline-none font-medium text-slate-700">
             <option value="all">全部公司</option>
           </select>
@@ -1794,7 +1833,24 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
       handleFilterChange();
     }
 
+    function toggleFilterPanel(force) {
+      const row = document.getElementById('filterRow'), btn = document.getElementById('filterToggleBtn');
+      if (!row) return;
+      const open = typeof force === 'boolean' ? force : row.classList.contains('mob-collapsed');
+      row.classList.toggle('mob-collapsed', !open);
+      if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    function updateFilterBadge() {
+      const b = document.getElementById('filterBadge'); if (!b) return;
+      let n = 0;
+      ['companyFilter','locationFilter','categoryFilter','statusFilter','sortSelect'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains('hidden') && el.value && el.value !== 'all' && el.value !== 'default') n++;
+      });
+      b.textContent = n; b.classList.toggle('hidden', n === 0);
+    }
     function handleFilterChange() {
+      updateFilterBadge();
       currentPage = 1;
       isAllExpanded = false;
       document.getElementById('expandAllBtnText').innerText = '展開本頁';
@@ -3775,5 +3831,10 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
   }, { passive: true });
 })();
   </script>
+<button type="button" id="toTopBtn" aria-label="回到頂端" onclick="window.scrollTo({top:0,behavior:'smooth'})" class="mob-only"><i class="fa-solid fa-arrow-up"></i></button>
+<script>
+(function(){const b=document.getElementById('toTopBtn');if(!b)return;let t=false;
+addEventListener('scroll',()=>{if(t)return;t=true;requestAnimationFrame(()=>{b.classList.toggle('show',scrollY>700);t=false;});},{passive:true});})();
+</script>
 </body>
 </html>
