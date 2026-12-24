@@ -1914,7 +1914,12 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
       const search = document.getElementById('searchInput').value.toLowerCase().trim();
       const filter = document.getElementById('statusFilter').value;
       const companyFilter = document.getElementById('companyFilter').value;
-      const locationFilter = document.getElementById('locationFilter').value;
+      const locationFilterEl = document.getElementById('locationFilter');
+      if (locationFilterEl) {
+        locationFilterEl.classList.toggle('hidden', currentRole === 'qc');
+        if (currentRole === 'qc' && locationFilterEl.value !== 'all') locationFilterEl.value = 'all';
+      }
+      const locationFilter = locationFilterEl.value;
       const categoryFilter = document.getElementById('categoryFilter').value;
       const sortMode = document.getElementById('sortSelect')?.value || 'default';
 
@@ -1929,8 +1934,8 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
                               (item.name || '').toLowerCase().includes(search) || 
                               (item.category || '').toLowerCase().includes(search) || 
                               (item.batchNo || '').toLowerCase().includes(search) || 
-                              (item.location || '').toLowerCase().includes(search) ||
-                              (item.looseLocation || '').toLowerCase().includes(search) ||
+                              (currentRole !== 'qc' && (item.location || '').toLowerCase().includes(search)) ||
+                              (currentRole !== 'qc' && (item.looseLocation || '').toLowerCase().includes(search)) ||
                               (item.company || '').toLowerCase().includes(search);
         const matchesCompany = (companyFilter === 'all') || ((item.company || '') === companyFilter);
         const matchesLocation = (locationFilter === 'all') || ((item.location || '') === locationFilter) || ((item.looseLocation || '') === locationFilter);
@@ -2076,12 +2081,14 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
                   <!-- 產品批號 -->
                   <span class="text-xs ${item.batchNo ? 'bg-amber-50 text-amber-900 border-amber-200' : 'bg-slate-50 text-slate-500 border-slate-200'} border px-1.5 py-0.5 rounded font-mono font-semibold whitespace-nowrap" title="產品批號"><i class="fa-solid fa-barcode mr-1"></i>批號:${escapeHtml(item.batchNo || '未填寫')}</span>
 
-                  <!-- 儲存地點 -->
+                  <!-- 儲存地點（品管模式不顯示） -->
+                  ${currentRole === 'qc' ? '' : `
                   ${hasLooseInfo ? `
                     <span class="text-xs bg-indigo-50 text-indigo-800 border border-indigo-200 px-1.5 py-0.5 rounded font-semibold whitespace-nowrap" title="完整貨儲存地點"><i class="fa-solid fa-location-dot mr-1"></i>完整:${escapeHtml(item.location || '未指定')}</span>
                     <span class="text-xs bg-teal-50 text-teal-800 border border-teal-200 px-1.5 py-0.5 rounded font-semibold whitespace-nowrap" title="散貨儲存地點"><i class="fa-solid fa-box-open mr-1"></i>散貨:${escapeHtml(item.looseLocation || '未指定')}</span>
                   ` : `
                     <span class="text-xs bg-indigo-50 text-indigo-800 border border-indigo-200 px-1.5 py-0.5 rounded font-semibold whitespace-nowrap" title="儲存地點"><i class="fa-solid fa-location-dot mr-1"></i>地點:${escapeHtml(item.location || '未指定')}</span>
+                  `}
                   `}
                 </div>
 
@@ -2132,7 +2139,8 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
                   ` : ''}
                 </div>
 
-                <!-- 儲存地點下拉選單 -->
+                <!-- 儲存地點下拉選單（品管模式不顯示） -->
+                ${currentRole === 'qc' ? '' : `
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
                     <label class="block text-[11px] font-bold text-slate-500 mb-0.5">
@@ -2151,6 +2159,7 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
                     </select>
                   </div>
                 </div>
+                `}
 
                 <!-- 品管檢視：產品批號與有效日期為唯讀資訊 -->
                 ${(currentRole !== 'buyer' && currentRole !== 'admin') ? `
