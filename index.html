@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html class="clear" lang="zh-TW">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -99,7 +99,35 @@ main button.bg-slate-100,main button.bg-slate-50{background:var(--glass);border:
   #appHeader > div{flex-wrap:wrap;row-gap:6px}
   #appHeader > div > div:last-child{margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
 }
-  </style>
+  /* ===== 玻璃質感 v2：細緻邊緣光、霧面顆粒、柔和反光 ===== */
+html{background:linear-gradient(180deg,#e7defe,#d9ccfb 60%,#cfc2f7)}
+main #itemList > div{border-top-color:rgba(255,255,255,.5);border-right-color:rgba(255,255,255,.2);border-bottom-color:rgba(255,255,255,.14);background:linear-gradient(155deg,rgba(var(--t,255,255,255),.26),rgba(var(--t,255,255,255),.08)),linear-gradient(155deg,rgba(255,255,255,.42),rgba(255,255,255,.1));box-shadow:inset 1px 1px 0 rgba(255,255,255,.65),inset -1px -1px 0 rgba(255,255,255,.2),inset 0 0 22px rgba(255,255,255,.18),inset 0 -18px 22px -18px rgba(var(--t,76,29,149),.3),0 14px 28px -16px rgba(var(--t,76,29,149),.55),0 1px 2px rgba(60,20,120,.12)}
+main #itemList > div::before{background:radial-gradient(130% 60% at 6% -5%,rgba(255,255,255,.55),rgba(255,255,255,0) 58%),linear-gradient(115deg,rgba(255,255,255,.28) 0,rgba(255,255,255,0) 30%)}
+main #itemList > div::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;opacity:.5;mix-blend-mode:soft-light;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+#itemList > div div:is(.bg-white,.bg-slate-50,.bg-slate-100,[class*="bg-white/"]){border-color:rgba(255,255,255,.4) !important;box-shadow:inset 1px 1px 0 rgba(255,255,255,.7),inset -1px -1px 0 rgba(255,255,255,.2),inset 0 -12px 16px -14px rgba(var(--t,76,29,149),.25),0 6px 14px -10px rgba(60,20,120,.4)}
+main .bg-white:is(.rounded-xl,.rounded-2xl){border-color:rgba(255,255,255,.55);box-shadow:inset 1px 1px 0 rgba(255,255,255,.85),inset -1px -1px 0 rgba(255,255,255,.25),inset 0 -10px 16px -12px rgba(76,29,149,.2),0 12px 24px -16px rgba(60,20,120,.5)}
+/* ===== 透明玻璃：幾乎不填色、薄薄的模糊、清楚的邊緣光與斜向反光 ===== */
+html.clear body#appBody::before{background:radial-gradient(34% 17% at 78% 14%,rgba(244,114,182,.75),transparent 70%),radial-gradient(38% 18% at 12% 40%,rgba(56,189,248,.7),transparent 70%),radial-gradient(36% 17% at 85% 66%,rgba(167,139,250,.8),transparent 70%),radial-gradient(40% 18% at 18% 92%,rgba(251,191,36,.45),transparent 70%),radial-gradient(75% 38% at 8% 12%,#c4b5fd 0,transparent 70%),radial-gradient(80% 36% at 92% 100%,#a78bfa 0,transparent 72%)}
+html.clear main #itemList > div{-webkit-backdrop-filter:blur(3px) saturate(175%) brightness(1.06);backdrop-filter:blur(3px) saturate(175%) brightness(1.06);background:linear-gradient(135deg,rgba(var(--t,255,255,255),.16),rgba(var(--t,255,255,255),.04)),linear-gradient(135deg,rgba(255,255,255,.2),rgba(255,255,255,.03));border-top-color:rgba(255,255,255,.7);border-right-color:rgba(255,255,255,.3);border-bottom-color:rgba(255,255,255,.22);box-shadow:inset 1px 1px 0 rgba(255,255,255,.95),inset -1px -1px 0 rgba(255,255,255,.4),inset 0 0 18px rgba(255,255,255,.22),0 16px 30px -18px rgba(var(--t,76,29,149),.6),0 1px 2px rgba(60,20,120,.1)}
+html.clear main #itemList > div::before{background:linear-gradient(112deg,rgba(255,255,255,0) 18%,rgba(255,255,255,.42) 26%,rgba(255,255,255,0) 34%,rgba(255,255,255,0) 60%,rgba(255,255,255,.18) 66%,rgba(255,255,255,0) 72%),radial-gradient(120% 50% at 4% -8%,rgba(255,255,255,.5),rgba(255,255,255,0) 55%)}
+html.clear main #itemList > div::after{display:none}
+html.clear #itemList > div div:is(.bg-white,.bg-slate-50,.bg-slate-100,[class*="bg-white/"]){background:linear-gradient(135deg,rgba(255,255,255,.34),rgba(255,255,255,.08)) !important;border-color:rgba(255,255,255,.55) !important;box-shadow:inset 1px 1px 0 rgba(255,255,255,.85),inset -1px -1px 0 rgba(255,255,255,.3),0 6px 14px -10px rgba(60,20,120,.35)}
+html.clear #itemList > div div:is(.bg-amber-50,.bg-amber-50\/85,.bg-orange-50){background:linear-gradient(135deg,rgba(255,255,255,.3),rgba(251,191,36,.16)) !important}
+html.clear #itemList > div div:is(.bg-rose-50,.bg-rose-100){background:linear-gradient(135deg,rgba(255,255,255,.3),rgba(244,63,94,.14)) !important}
+html.clear #itemList > div div:is(.bg-indigo-50,.bg-indigo-100){background:linear-gradient(135deg,rgba(255,255,255,.3),rgba(99,102,241,.14)) !important}
+html.clear #itemList > div :is(select,input:not([type=checkbox]),textarea):not(:disabled){background:linear-gradient(180deg,rgba(255,255,255,.62),rgba(255,255,255,.32)) !important}
+html.clear main .bg-white:is(.rounded-xl,.rounded-2xl){background:linear-gradient(135deg,rgba(255,255,255,.34),rgba(255,255,255,.08));-webkit-backdrop-filter:blur(4px) saturate(175%) brightness(1.05);backdrop-filter:blur(4px) saturate(175%) brightness(1.05);border-color:rgba(255,255,255,.6);box-shadow:inset 1px 1px 0 rgba(255,255,255,.95),inset -1px -1px 0 rgba(255,255,255,.35),0 14px 26px -18px rgba(60,20,120,.5)}
+/* ===== 透明玻璃 優化：折射色邊、立體底緣、緩慢流動的反光、透明頂部列 ===== */
+html.clear #appHeader{background:linear-gradient(180deg,rgba(240,234,255,.62),rgba(226,216,255,.38)) !important;-webkit-backdrop-filter:blur(16px) saturate(190%);backdrop-filter:blur(16px) saturate(190%);border-bottom:1px solid rgba(255,255,255,.7);box-shadow:inset 0 -1px 0 rgba(255,255,255,.5),0 10px 24px -14px rgba(60,20,120,.5) !important}
+html.clear main #itemList > div{box-shadow:inset 1px 1px 0 rgba(255,255,255,.95),inset -1px -1px 0 rgba(255,255,255,.45),inset 3px 0 8px -4px rgba(255,120,200,.28),inset -3px 0 8px -4px rgba(80,200,255,.3),inset 0 3px 6px -3px rgba(255,255,255,.85),inset 0 -4px 8px -4px rgba(255,255,255,.4),inset 0 0 20px rgba(255,255,255,.2),0 18px 32px -18px rgba(var(--t,76,29,149),.65),0 2px 3px rgba(60,20,120,.1)}
+html.clear main #itemList > div::before{background-size:100% 100%,100% 100%;animation:glassSheen 9s ease-in-out infinite alternate}
+@keyframes glassSheen{from{background-position:0 0,0 0;filter:brightness(1)}to{background-position:38% 0,0 0;filter:brightness(1.12)}}
+#itemList:has(> div:nth-child(11)) > div::before{animation:none !important}
+@media (prefers-reduced-motion:reduce){html.clear main #itemList > div::before{animation:none}}
+/* 展開／收合時內容的過渡 */
+.exp-body{will-change:height,opacity,transform}
+html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s ease}
+</style>
 </head>
 <body id="appBody" class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col justify-between transition-colors duration-300">
   <!-- 登入畫面 (Firebase Authentication，未登入不載入資料) -->
