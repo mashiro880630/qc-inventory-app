@@ -50,7 +50,9 @@
       #filterRow{display:grid !important;grid-template-columns:1fr 1fr;gap:8px}
       #filterRow select{width:100%}
       #addOnSiteItemBtn,#filterToggleBtn{min-height:44px}
-      #searchInput+*{}
+      .mob-search{flex:1 0 100% !important}
+      #searchInput{width:100%;box-sizing:border-box}
+      #addOnSiteItemBtn,#filterToggleBtn{flex:1 1 0;justify-content:center}
       /* 按鈕與核取方塊 */
       main button{min-height:36px}
       #itemList input[type=checkbox],#selectAllCheckbox{width:22px !important;height:22px !important}
@@ -290,7 +292,7 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
       <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 mb-3 space-y-2">
         <!-- 第一排：搜尋框 + 現場新增按鈕 -->
         <div class="flex flex-wrap gap-2">
-          <div class="relative flex-1 min-w-[180px]">
+          <div class="relative flex-1 min-w-[180px] mob-search">
             <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
             <input type="text" id="searchInput" oninput="handleFilterChange()" placeholder="搜尋產品編號、品名、類別、批號、地點或公司..." class="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-indigo-500 focus:outline-none">
           </div>
