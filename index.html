@@ -238,8 +238,10 @@ main button.bg-slate-100,main button.bg-slate-50{background:var(--glass);border:
         <!-- 第三排：全選、展開與批次作業按鈕 -->
         <div class="flex flex-wrap justify-between items-center pt-1.5 border-t border-slate-100 text-xs gap-2">
           <div class="flex items-center gap-2">
+            <span id="selectAllWrap" class="flex items-center gap-2">
             <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this)" class="w-4 h-4 text-indigo-600 rounded">
             <label for="selectAllCheckbox" class="text-slate-600">全選本頁品項</label>
+            </span>
           </div>
           <div class="flex items-center gap-2 flex-wrap">
             <button onclick="toggleExpandAll()" class="text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-1">
@@ -1809,6 +1811,11 @@ main button.bg-slate-100,main button.bg-slate-50{background:var(--glass);border:
       const categoryFilter = document.getElementById('categoryFilter').value;
       const sortMode = document.getElementById('sortSelect')?.value || 'default';
 
+      // 勾選僅供採購／管理員的批次鎖定、批次刪除使用；品管不顯示
+      const selectAllWrap = document.getElementById('selectAllWrap');
+      if (selectAllWrap) selectAllWrap.classList.toggle('hidden', currentRole === 'qc');
+      if (currentRole === 'qc' && selectedItemIds.size > 0) { selectedItemIds.clear(); updateBatchActionBtns(); }
+
       const filtered = inventoryData.filter(item => {
         if (currentRole === 'qc' && isQcExempt(item)) return false;
         const matchesSearch = (item.sku || '').toLowerCase().includes(search) || 
@@ -1947,7 +1954,7 @@ main button.bg-slate-100,main button.bg-slate-50{background:var(--glass);border:
             <div class="space-y-1.5">
               <!-- 第一列：勾選框 + 完整不截斷品名標題 -->
               <div class="flex items-start gap-2">
-                <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleItemSelect('${jsStr(item.id)}', this.checked)" class="w-4 h-4 mt-0.5 text-indigo-600 rounded shrink-0">
+                ${currentRole === 'qc' ? '' : `<input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleItemSelect('${jsStr(item.id)}', this.checked)" class="w-4 h-4 mt-0.5 text-indigo-600 rounded shrink-0">`}
                 <div onclick="toggleCardExpand('${jsStr(item.id)}')" class="flex-1 min-w-0 cursor-pointer group/title">
                   <h2 class="font-bold text-sm text-slate-800 leading-snug break-words group-hover/title:text-indigo-700 transition">${escapeHtml(item.name)}</h2>
                 </div>
