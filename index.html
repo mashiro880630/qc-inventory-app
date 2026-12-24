@@ -71,10 +71,13 @@
     }
     @media (max-width:640px) and (prefers-reduced-motion:reduce){#addItemModal > div,#exportModal > div,#importModal > div,#personnelModal > div,#auditLogModal > div{animation:none}}
     /* ===== 精簡版面：統計欄縮小、操作人員列併入標題 ===== */
-    #dashboardContainer > div.grid{display:flex !important;gap:5px !important}
-    #dashboardContainer > div.grid > button{flex:1 1 0;min-width:0;padding:4px 2px !important;border-radius:11px !important}
-    #dashboardContainer > div.grid > button > div:first-child{font-size:10px !important;line-height:1.25;white-space:nowrap;letter-spacing:-.02em;overflow:hidden;text-overflow:clip}
-    #dashboardContainer > div.grid > button > div:last-child{font-size:15px !important;line-height:1.2}
+    #dashboardContainer{display:flex;gap:5px}
+    #dashboardContainer .space-y-2{display:flex;gap:5px;flex:1;min-width:0}
+    #dashboardContainer .grid{display:contents !important}
+    #dashboardContainer button{flex:1 1 0;min-width:0;padding:4px 1px !important;border-radius:11px !important}
+    #dashboardContainer button > div:first-child{font-size:10px !important;line-height:1.25;white-space:nowrap;letter-spacing:-.03em;overflow:hidden}
+    #dashboardContainer button > div:last-child{font-size:15px !important;line-height:1.2}
+    .cp-ringcard .cp-sub{white-space:nowrap}
     #dashboardContainer{margin-bottom:8px !important}
     #operatorBar select{max-width:none}
     .cp-ringcard{padding:4px;border-radius:14px;transition:background .2s}
@@ -1260,7 +1263,7 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
         } else {
           inventoryData = [];
         }
-        document.getElementById('savedTimeNotice').innerText = '已同步：' + new Date().toLocaleTimeString('zh-TW');
+        document.getElementById('savedTimeNotice').innerText = '已同步 ' + new Date().toLocaleTimeString('zh-TW', { hour12: false });
         updateCompanyFilterAndColors();
         updateLocationFilterOptions();
         updateCategoryFilterOptions();
@@ -3020,14 +3023,14 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
         }
         return `
           <button type="button" onclick="filterByCompany('${jsStr(comp)}')" class="cp-ringcard text-left flex items-center gap-2.5 min-w-0 ${isDone ? 'cp-ring-done' : ''}">
-            <span class="relative shrink-0" style="width:68px;height:68px">
-              <svg viewBox="0 0 72 72" width="68" height="68">${ring(29, 7, pct, isDone ? '#10b981' : col)}${inner}</svg>
-              <span class="absolute inset-0 flex items-center justify-center text-[13px] font-black ${isDone ? 'text-emerald-600' : 'text-slate-800'}">${isDone ? '<i class="fa-solid fa-check"></i>' : pct + '%'}</span>
+            <span class="relative shrink-0" style="width:58px;height:58px">
+              <svg viewBox="0 0 72 72" width="58" height="58">${ring(29, 7, pct, isDone ? '#10b981' : col)}${inner}</svg>
+              <span class="absolute inset-0 flex items-center justify-center text-[12px] font-black ${isDone ? 'text-emerald-600' : 'text-slate-800'}">${isDone ? '<i class="fa-solid fa-check"></i>' : pct + '%'}</span>
             </span>
             <span class="min-w-0 flex-1">
               <span class="flex items-center gap-1.5 text-xs font-bold text-slate-700"><span class="w-2.5 h-2.5 rounded-full ${theme.dot} shrink-0"></span><span class="truncate">${escapeHtml(comp)}</span></span>
-              <span class="block text-[11px] text-slate-500 mt-0.5">${label} ${done} / ${tot}</span>
-              ${currentRole === 'admin' ? `<span class="block text-[11px] text-indigo-600 font-semibold">品管 ${qcList.filter(i => !!i.audited).length} / ${qcList.length}</span>` : (extra ? `<span class="block text-[11px]">${extra}</span>` : '')}
+              <span class="block text-[10.5px] text-slate-500 mt-0.5 cp-sub">${label} ${done}/${tot}</span>
+              ${currentRole === 'admin' ? `<span class="block text-[10.5px] text-indigo-600 font-semibold cp-sub">品管 ${qcList.filter(i => !!i.audited).length}/${qcList.length}</span>` : (extra ? `<span class="block text-[10.5px] cp-sub">${extra}</span>` : '')}
             </span>
           </button>`;
       }).join('');
