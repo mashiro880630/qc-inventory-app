@@ -97,6 +97,12 @@
       #appHeader .flex.justify-between{padding-top:6px !important;padding-bottom:4px !important}
       #appHeader button[title="登出"],#appHeader button[title="匯出報表"]{min-width:40px;justify-content:center;padding-left:0 !important;padding-right:0 !important}
     }
+    @media (max-width:640px){
+      .exp-body{padding:8px !important}
+      .exp-body.space-y-3 > :not([hidden]) ~ :not([hidden]){margin-top:7px !important}
+      .exp-body select,.exp-body input[type=text],.exp-body input[type=date]{min-height:40px}
+      .exp-body .grid.grid-cols-2 button{min-height:44px}
+    }
   </style>
   <style id="glassTheme">
 /* ===== 玻璃風格（紫色）：只改外觀，不改功能 ===== */
@@ -2226,56 +2232,30 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
 
                 <!-- 儲存地點下拉選單（品管模式不顯示） -->
                 ${currentRole === 'qc' ? '' : `
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div class="grid grid-cols-2 gap-2">
                   <div>
                     <label class="block text-[11px] font-bold text-slate-500 mb-0.5">
-                      <i class="fa-solid fa-warehouse text-emerald-600 mr-1"></i>完整貨儲存地點 ${!canEditCount ? '<span class="text-[10px] text-slate-400 font-normal">(唯讀)</span>' : ''}：
+                      <i class="fa-solid fa-warehouse text-emerald-600 mr-1"></i>完整貨地點 ${!canEditCount ? '<span class="text-[10px] text-slate-400 font-normal">(唯讀)</span>' : ''}：
                     </label>
                     <select ${!canEditCount ? 'disabled' : ''} onchange="updateItemField('${jsStr(item.id)}', 'location', this.value)" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs font-semibold bg-white text-slate-800 focus:ring-1 focus:ring-indigo-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-600">
-                      ${renderLocationOptions(item.location, '-- 請選擇完整貨地點 --')}
+                      ${renderLocationOptions(item.location, '-- 請選擇 --')}
                     </select>
                   </div>
                   <div>
                     <label class="block text-[11px] font-bold text-slate-500 mb-0.5">
-                      <i class="fa-solid fa-box-open text-teal-600 mr-1"></i>散貨儲存地點 ${!canEditCount ? '<span class="text-[10px] text-slate-400 font-normal">(唯讀)</span>' : ''}：
+                      <i class="fa-solid fa-box-open text-teal-600 mr-1"></i>散貨地點 ${!canEditCount ? '<span class="text-[10px] text-slate-400 font-normal">(唯讀)</span>' : ''}：
                     </label>
                     <select ${!canEditCount ? 'disabled' : ''} onchange="updateItemField('${jsStr(item.id)}', 'looseLocation', this.value)" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs font-semibold bg-white text-slate-800 focus:ring-1 focus:ring-teal-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-600">
-                      ${renderLocationOptions(item.looseLocation, '-- 無散貨 / 未指定 --')}
+                      ${renderLocationOptions(item.looseLocation, '-- 無 / 未指定 --')}
                     </select>
                   </div>
                 </div>
                 `}
 
-                <!-- 品管檢視：產品批號與有效日期為唯讀資訊 -->
-                ${(currentRole !== 'buyer' && currentRole !== 'admin') ? `
-                  <div class="grid grid-cols-2 gap-2">
-                    <div>
-                      <label class="block text-[11px] font-bold text-slate-500 mb-0.5">產品批號 <span class="text-[10px] text-slate-400 font-normal">(採購填寫/唯讀)</span>：</label>
-                      <div class="w-full border border-slate-200 rounded px-2 py-1.5 text-xs font-mono bg-slate-100 text-slate-700">${escapeHtml(item.batchNo || '未填寫')}</div>
-                    </div>
-                    <div>
-                      <label class="block text-[11px] font-bold text-slate-500 mb-0.5">有效日期 <span class="text-[10px] text-slate-400 font-normal">(採購填寫/唯讀)</span>：</label>
-                      <div class="w-full border ${isExpired ? 'border-rose-300 bg-rose-50 text-rose-700 font-bold' : isExpiringSoon ? 'border-orange-300 bg-orange-50 text-orange-700 font-bold' : 'border-slate-200 bg-slate-100 text-slate-700'} rounded px-2 py-1.5 text-xs font-mono">${escapeHtml(normalizedExp || '未填寫')}</div>
-                    </div>
-                  </div>
-                  ${isExpired ? `<div class="text-[11px] text-rose-600 font-bold flex items-center gap-1"><i class="fa-solid fa-circle-exclamation"></i> 警告：該有效日期已過期！</div>` : ''}
-                  ${isExpiringSoon ? `<div class="text-[11px] text-orange-600 font-bold flex items-center gap-1"><i class="fa-solid fa-clock"></i> 即期品提醒：距離有效日期僅剩 ${expInfo.daysLeft} 天！</div>` : ''}
-                ` : ''}
-
-                <!-- 帳面與正式實盤數量摘要（唯讀） -->
-                <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200/80 text-xs space-y-2">
-                  <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-200/70">
-                    <div>
-                      <span class="text-slate-500">帳面數量：</span>
-                      <span class="font-bold text-slate-700">${round4(item.systemQty ?? 0)} ${escapeHtml(item.unit)}</span>
-                      <span class="text-[10px] text-slate-400 ml-1">(匯入值)</span>
-                    </div>
-                    <div>
-                      <span class="text-slate-500">正式實盤數量：</span>
-                      <span id="finalActualSpan_${escapeHtml(item.id)}" class="font-black text-indigo-700 text-sm">${finalActual} ${escapeHtml(item.unit)}</span>
-                      ${isOfficialAdjusted ? `<span class="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded font-bold ml-1">採購修訂</span>` : ''}
-                    </div>
-                  </div>
+                <!-- 帳面與正式實盤數量摘要（唯讀）：單行 -->
+                <div class="flex items-center justify-between gap-2 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200/80 text-xs">
+                  <span class="text-slate-500">帳面 <span class="font-bold text-slate-700">${round4(item.systemQty ?? 0)} ${escapeHtml(item.unit)}</span></span>
+                  <span class="text-slate-500">實盤 <span id="finalActualSpan_${escapeHtml(item.id)}" class="font-black text-indigo-700 text-sm">${finalActual} ${escapeHtml(item.unit)}</span>${isOfficialAdjusted ? `<span class="text-[10px] bg-amber-100 text-amber-800 px-1.5 rounded font-bold ml-1">採購修訂</span>` : ''}</span>
                 </div>
 
                 <!-- 採購覆核與盤點鎖定區塊 -->
@@ -2283,7 +2263,7 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
                   <div class="bg-amber-50/85 border border-amber-200 p-2.5 rounded-lg text-xs space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                       <span class="font-bold text-amber-900">
-                        <i class="fa-solid fa-cart-shopping mr-1"></i> 採購覆核與正式盤點作業：
+                        <i class="fa-solid fa-cart-shopping mr-1"></i> 採購覆核：
                         ${item.lockedByBuyer ? '<span class="text-[10px] text-rose-700 font-bold ml-1">(已鎖定唯讀，需解鎖方可修改)</span>' : ''}
                       </span>
                       <button onclick="toggleBuyerLock('${jsStr(item.id)}')" ${isBuyerLockToggleDisabled ? 'disabled' : ''} class="px-2.5 py-1 rounded text-xs font-bold ${item.lockedByBuyer ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-amber-600 hover:bg-amber-700 text-white'} shadow-sm transition">
@@ -2291,11 +2271,7 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
                       </button>
                     </div>
 
-                    <div class="text-[11px] text-amber-900/80">
-                      帳面數量（匯入值，唯讀）：<span class="font-bold">${round4(item.systemQty ?? 0)} ${escapeHtml(item.unit)}</span>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       <div>
                         <label class="block text-[11px] font-bold text-amber-900 mb-0.5">產品批號：</label>
                         <input type="text" value="${escapeHtml(item.batchNo || '')}" ${!canEditBuyer ? 'disabled' : ''} placeholder="請輸入批號..." onblur="updateItemField('${jsStr(item.id)}', 'batchNo', this.value)" class="w-full border border-amber-300 rounded px-2 py-1 text-xs font-mono bg-white focus:ring-1 focus:ring-amber-500 focus:outline-none disabled:bg-amber-100/60 disabled:text-slate-500">
@@ -2304,7 +2280,7 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
                         <label class="block text-[11px] font-bold text-amber-900 mb-0.5">有效日期：</label>
                         <input type="date" value="${escapeHtml(normalizedExp)}" ${!canEditBuyer ? 'disabled' : ''} onchange="updateItemField('${jsStr(item.id)}', 'expDate', this.value)" class="w-full border ${isExpired ? 'border-rose-400 bg-rose-50 text-rose-700' : isExpiringSoon ? 'border-orange-400 bg-orange-50 text-orange-700' : 'border-amber-300 bg-white'} rounded px-2 py-1 text-xs font-medium focus:ring-1 focus:ring-amber-500 focus:outline-none disabled:bg-amber-100/60 disabled:text-slate-500">
                       </div>
-                      <div>
+                      <div class="col-span-2 sm:col-span-1">
                         <div class="flex items-center justify-between mb-0.5">
                           <label class="text-[11px] font-bold text-amber-900">正式實盤數量 (${escapeHtml(item.unit)})：</label>
                           ${isOfficialAdjusted && canEditBuyer ? `
@@ -2315,11 +2291,6 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
                         <div id="finalPreview_${escapeHtml(item.id)}" class="text-[10px] mt-0.5 min-h-[14px] font-semibold ${item.officialActualFormula ? 'text-emerald-700 font-bold' : ''}">${item.officialActualFormula ? `= ${finalActual} ${escapeHtml(item.unit)}（公式計算結果）` : ''}</div>
                       </div>
                     </div>
-
-                    <div class="text-[10px] text-amber-800/80"><i class="fa-solid fa-calculator mr-1"></i>正式實盤數量可輸入四則算式（+ - * / 與括號），例如 <span class="font-mono font-bold">10+20+5</span> 或 <span class="font-mono font-bold">(30-5)/2</span>；結尾為數字或 <span class="font-mono font-bold">)</span> 時才會計算並保留公式；停在符號時保留原式不寫入。</div>
-
-                    ${isExpired ? `<div class="text-[11px] text-rose-600 font-bold flex items-center gap-1"><i class="fa-solid fa-circle-exclamation"></i> 警告：該有效日期已過期！</div>` : ''}
-                    ${isExpiringSoon ? `<div class="text-[11px] text-orange-600 font-bold flex items-center gap-1"><i class="fa-solid fa-clock"></i> 即期品提醒：距離有效日期僅剩 ${expInfo.daysLeft} 天！</div>` : ''}
 
                     <div>
                       <label class="block text-[11px] font-bold text-amber-900 mb-0.5">採購覆核說明：</label>
@@ -2341,7 +2312,7 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
                     </div>
                     
                     <div class="flex items-center justify-between">
-                      <span class="text-slate-600 font-medium">1. 包裝是否完好：</span>
+                      <span class="text-slate-600 font-medium">1. 包裝完好</span>
                       <div class="flex gap-1">
                         <button onclick="updateItemField('${jsStr(item.id)}', 'pkgIntact', '是')" ${isQcLocked ? 'disabled' : ''} class="px-3 py-1 rounded text-[11px] font-bold ${item.pkgIntact === '是' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white border text-slate-600 hover:bg-slate-100'}">是</button>
                         <button onclick="updateItemField('${jsStr(item.id)}', 'pkgIntact', '否')" ${isQcLocked ? 'disabled' : ''} class="px-3 py-1 rounded text-[11px] font-bold ${item.pkgIntact === '否' ? 'bg-rose-600 text-white shadow-sm' : 'bg-white border text-slate-600 hover:bg-slate-100'}">否</button>
@@ -2349,7 +2320,7 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
                     </div>
 
                     <div class="flex items-center justify-between">
-                      <span class="text-slate-600 font-medium">2. 是否有散貨 <span class="text-[10px] text-teal-600">(隨散貨數量連動)</span>：</span>
+                      <span class="text-slate-600 font-medium">2. 有散貨</span>
                       <div class="flex gap-1">
                         <button onclick="updateItemField('${jsStr(item.id)}', 'hasLooseStock', '是')" ${isQcLocked ? 'disabled' : ''} class="px-3 py-1 rounded text-[11px] font-bold ${item.hasLooseStock === '是' ? 'bg-amber-600 text-white shadow-sm' : 'bg-white border text-slate-600 hover:bg-slate-100'}">是</button>
                         <button onclick="updateItemField('${jsStr(item.id)}', 'hasLooseStock', '否')" ${isQcLocked ? 'disabled' : ''} class="px-3 py-1 rounded text-[11px] font-bold ${item.hasLooseStock === '否' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white border text-slate-600 hover:bg-slate-100'}">否</button>
@@ -2357,7 +2328,7 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
                     </div>
 
                     <div class="flex items-center justify-between">
-                      <span class="text-slate-600 font-medium">3. 品質(包裝樣式/顏色/風味/流動性)正常：</span>
+                      <span class="text-slate-600 font-medium">3. 品質正常 <span class="text-[10px] text-slate-400">(樣式/顏色/風味)</span></span>
                       <div class="flex gap-1">
                         <button onclick="updateItemField('${jsStr(item.id)}', 'qualityCheck', '是')" ${isQcLocked ? 'disabled' : ''} class="px-3 py-1 rounded text-[11px] font-bold ${item.qualityCheck === '是' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white border text-slate-600 hover:bg-slate-100'}">是</button>
                         <button onclick="updateItemField('${jsStr(item.id)}', 'qualityCheck', '否')" ${isQcLocked ? 'disabled' : ''} class="px-3 py-1 rounded text-[11px] font-bold ${item.qualityCheck === '否' ? 'bg-rose-600 text-white shadow-sm' : 'bg-white border text-slate-600 hover:bg-slate-100'}">否</button>
@@ -2366,8 +2337,7 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
                   </div>
 
                   <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">整體品質性狀判定：</label>
-                    <div class="grid grid-cols-2 gap-2">
+                                        <div class="grid grid-cols-2 gap-2">
                       <button onclick="updateCondition('${jsStr(item.id)}', 'normal')" ${isQcLocked ? 'disabled' : ''} class="py-1.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 ${item.condition === 'normal' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300'}">
                         <i class="fa-solid fa-circle-check"></i> 正常 (PASS)
                       </button>
@@ -2391,8 +2361,21 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
                   ` : ''}
 
                   <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1"><i class="fa-solid fa-comment-dots text-indigo-600 mr-1"></i>盤點備註欄位：</label>
-                    <input type="text" value="${escapeHtml(item.note || '')}" ${isQcLocked ? 'disabled' : ''} placeholder="填寫備註或異常原因描述..." onblur="updateItemField('${jsStr(item.id)}', 'note', this.value)" class="w-full text-xs border border-slate-300 rounded-lg p-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                    <div class="flex items-center gap-1.5">
+                      <input type="text" value="${escapeHtml(item.note || '')}" ${isQcLocked ? 'disabled' : ''} placeholder="備註 / 異常原因..." onblur="updateItemField('${jsStr(item.id)}', 'note', this.value)" class="flex-1 min-w-0 text-xs border border-slate-300 rounded-lg p-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                      ${!isQcLocked ? `
+                        <label class="cursor-pointer shrink-0 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg w-11 h-11 flex items-center justify-center" title="拍照 / 上傳照片" aria-label="拍照 / 上傳照片">
+                          <i class="fa-solid fa-camera"></i>
+                          <input type="file" accept="image/*" capture="environment" onchange="handlePhotoUpload('${jsStr(item.id)}', event)" class="hidden">
+                        </label>
+                      ` : ''}
+                      ${safePhoto(item.photo) ? `
+                        <div class="relative cursor-pointer shrink-0" onclick="openImageViewer('${safePhoto(item.photo)}')" title="點擊放大觀看照片">
+                          <img src="${escapeHtml(safePhoto(item.photo))}" class="w-11 h-11 object-cover rounded-lg border border-indigo-200 shadow-sm">
+                          <span class="absolute -top-1 -right-1 bg-emerald-500 text-white rounded-full w-4 h-4 text-[9px] flex items-center justify-center"><i class="fa-solid fa-check"></i></span>
+                        </div>
+                      ` : ''}
+                    </div>
                     ${item.condition === 'abnormal' && !isQcLocked ? `
                       <div class="flex flex-wrap gap-1 mt-1">
                         <button onclick="addNoteChip('${jsStr(item.id)}', '包裝破損滲漏')" class="text-[10px] bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded hover:bg-rose-200">+ 包裝破損</button>
@@ -2400,29 +2383,6 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
                         <button onclick="addNoteChip('${jsStr(item.id)}', '受潮結塊變質')" class="text-[10px] bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded hover:bg-rose-200">+ 受潮變質</button>
                       </div>
                     ` : ''}
-                  </div>
-
-                  <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">
-                      <i class="fa-solid fa-camera text-indigo-600 mr-1"></i>包裝/標籤照片 (選填)：
-                    </label>
-                    <div class="flex items-center gap-2">
-                      ${!isQcLocked ? `
-                        <label class="cursor-pointer bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg px-3 py-1.5 text-xs font-semibold flex items-center gap-1">
-                          <i class="fa-solid fa-cloud-arrow-up"></i> 拍照 / 上傳
-                          <input type="file" accept="image/*" capture="environment" onchange="handlePhotoUpload('${jsStr(item.id)}', event)" class="hidden">
-                        </label>
-                      ` : ''}
-                      ${safePhoto(item.photo) ? `
-                        <div class="relative group cursor-pointer" onclick="openImageViewer('${safePhoto(item.photo)}')" title="點擊放大觀看照片">
-                          <img src="${escapeHtml(safePhoto(item.photo))}" class="w-10 h-10 object-cover rounded-lg border border-indigo-200 shadow-sm">
-                          <div class="absolute inset-0 bg-black/40 rounded-lg flex items-center justify-center opacity-0 group-hover:opacity-100 transition text-white text-[10px]">放大</div>
-                        </div>
-                        <span class="text-[11px] text-emerald-600 font-semibold"><i class="fa-solid fa-check"></i> 已上傳</span>
-                      ` : `
-                        <span class="text-[11px] text-slate-400 font-medium">尚未上傳 (選填)</span>
-                      `}
-                    </div>
                   </div>
 
                   <div class="flex gap-2 pt-2 border-t border-slate-100">
