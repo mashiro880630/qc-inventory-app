@@ -91,6 +91,12 @@
     #listToolRow:has(#selectAllWrap.hidden):not(:has(#batchLockBtn:not(.hidden))):not(:has(#batchDeleteBtn:not(.hidden))){display:none}
     .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
     .cp-ringcard{padding:2px 0}
+    #roleBadge{display:none !important}
+    #operatorBar select{min-height:34px !important;font-size:12.5px !important}
+    @media (max-width:640px){
+      #appHeader .flex.justify-between{padding-top:6px !important;padding-bottom:4px !important}
+      #appHeader button[title="登出"],#appHeader button[title="匯出報表"]{min-width:40px;justify-content:center;padding-left:0 !important;padding-right:0 !important}
+    }
   </style>
   <style id="glassTheme">
 /* ===== 玻璃風格（紫色）：只改外觀，不改功能 ===== */
@@ -229,12 +235,6 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
         </div>
         
         <div class="flex items-center gap-1.5 shrink-0">
-          <!-- 角色視圖選單 (依操作人員權限自動鎖定或開放) -->
-          <select id="roleSelect" onchange="handleRoleSwitch(this.value)" class="bg-black/30 text-white text-xs font-bold border border-white/30 rounded-lg px-2 py-1.5 focus:outline-none max-w-[130px] sm:max-w-none truncate">
-            <option value="qc" class="text-slate-800 bg-white">權限：品管人員 (QC)</option>
-            <option value="buyer" class="text-slate-800 bg-white">權限：採購人員 (Purchasing)</option>
-            <option value="admin" class="text-slate-800 bg-white">權限：管理員 (Admin)</option>
-          </select>
 
           <!-- 管理員專屬功能整合下拉選單 -->
           <div id="adminControls" class="relative hidden">
@@ -274,11 +274,11 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
             </div>
           </div>
 
-          <button onclick="handleLogout()" class="bg-white/10 hover:bg-white/20 text-white px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 transition" title="登出">
-            <i class="fa-solid fa-right-from-bracket"></i> 登出
+          <button onclick="handleLogout()" class="bg-white/10 hover:bg-white/20 text-white px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 transition" title="登出" aria-label="登出">
+            <i class="fa-solid fa-right-from-bracket"></i><span class="hidden sm:inline"> 登出</span>
           </button>
-          <button onclick="openExportModal()" class="bg-emerald-600 hover:bg-emerald-500 px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 transition">
-            <i class="fa-solid fa-file-export"></i> 匯出
+          <button onclick="openExportModal()" aria-label="匯出報表" title="匯出報表" class="bg-emerald-600 hover:bg-emerald-500 px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 transition">
+            <i class="fa-solid fa-file-export"></i><span class="hidden sm:inline"> 匯出</span>
           </button>
         </div>
       </div>
@@ -286,6 +286,11 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
     <div id="operatorBar" class="max-w-4xl mx-auto px-3 pb-2 flex items-center gap-1.5 text-xs">
       <i class="fa-solid fa-clipboard-user text-indigo-600 shrink-0" title="當前操作人員"></i>
       <select id="auditorSelect" onchange="handleAuditorChange(this.value)" disabled title="操作人員由登入帳號決定" class="bg-slate-100 border border-slate-300 text-slate-800 text-xs rounded-lg block min-w-0 flex-1 px-2 py-1 font-medium cursor-not-allowed">
+      </select>
+      <select id="roleSelect" onchange="handleRoleSwitch(this.value)" title="檢視權限" class="bg-black/30 text-white text-xs font-bold border border-white/30 rounded-lg px-2 py-1 focus:outline-none shrink-0 w-[104px] truncate">
+        <option value="qc" class="text-slate-800 bg-white">品管人員</option>
+        <option value="buyer" class="text-slate-800 bg-white">採購人員</option>
+        <option value="admin" class="text-slate-800 bg-white">管理員</option>
       </select>
       <span id="roleBadge" class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold shrink-0 whitespace-nowrap">品管人員模式</span>
       <span class="flex items-center gap-1 shrink-0 whitespace-nowrap"><span id="syncStatus" class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span><span id="savedTimeNotice" class="font-semibold text-slate-700 text-[11px]">連線中</span></span>
@@ -1271,7 +1276,7 @@ html.clear main #itemList > div{transition:box-shadow .35s ease,background .35s 
         } else {
           inventoryData = [];
         }
-        document.getElementById('savedTimeNotice').innerText = '已同步 ' + new Date().toLocaleTimeString('zh-TW', { hour12: false });
+        document.getElementById('savedTimeNotice').innerText = new Date().toLocaleTimeString('zh-TW', { hour12: false });
         updateCompanyFilterAndColors();
         updateLocationFilterOptions();
         updateCategoryFilterOptions();
