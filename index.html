@@ -33,7 +33,7 @@
 html{background:#efeaff}
 body#appBody{background:transparent !important;color:var(--ink);-webkit-tap-highlight-color:transparent}
 body#appBody::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:radial-gradient(75% 38% at 8% 12%,#c4b5fd 0,transparent 70%),radial-gradient(70% 36% at 100% 34%,#a5b4fc 0,transparent 70%),radial-gradient(80% 40% at 0 72%,#e9d5ff 0,transparent 72%),radial-gradient(80% 36% at 92% 100%,#a78bfa 0,transparent 72%)}
+  background:radial-gradient(26% 13% at 82% 22%,rgba(244,114,182,.45),transparent 72%),radial-gradient(30% 14% at 14% 58%,rgba(56,189,248,.45),transparent 72%),radial-gradient(75% 38% at 8% 12%,#c4b5fd 0,transparent 70%),radial-gradient(70% 36% at 100% 34%,#a5b4fc 0,transparent 70%),radial-gradient(80% 40% at 0 72%,#e9d5ff 0,transparent 72%),radial-gradient(80% 36% at 92% 100%,#a78bfa 0,transparent 72%)}
 /* 頂部列 */
 #appHeader{background:rgba(236,230,255,.95) !important;color:var(--ink);border-bottom:1px solid rgba(255,255,255,.8);box-shadow:0 4px 14px -8px rgba(60,20,120,.4) !important}
 #appHeader h1{color:var(--ink)}
@@ -65,6 +65,12 @@ main #itemList > div.border-l-orange-500{--t:249,115,22;border-left-color:rgb(24
 main #itemList > div.border-l-indigo-500{--t:99,102,241;border-left-color:rgb(99,102,241)}
 main #itemList > div.border-l-slate-300{--t:100,116,139;border-left-color:rgb(100,116,139)}
 main #itemList > div.bg-rose-50\/40{--t:244,63,94}
+/* 更有玻璃質感：霧面模糊、高光、邊緣反光、帶色的柔光陰影 */
+main #itemList > div{position:relative;isolation:isolate;-webkit-backdrop-filter:blur(14px) saturate(180%);backdrop-filter:blur(14px) saturate(180%);background:linear-gradient(155deg,rgba(var(--t,255,255,255),.30),rgba(var(--t,255,255,255),.10)),linear-gradient(155deg,rgba(255,255,255,.55),rgba(255,255,255,.16));box-shadow:inset 0 1.5px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.4),inset 0 -16px 20px -16px rgba(var(--t,76,29,149),.38),0 12px 26px -14px rgba(var(--t,76,29,149),.65),0 2px 6px -2px rgba(60,20,120,.22)}
+main #itemList > div::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:radial-gradient(120% 70% at 8% 0,rgba(255,255,255,.7),rgba(255,255,255,0) 55%),linear-gradient(118deg,rgba(255,255,255,.4) 0,rgba(255,255,255,0) 34%)}
+#itemList:has(> div:nth-child(21)) > div{-webkit-backdrop-filter:none;backdrop-filter:none}
+main .bg-white:is(.rounded-xl,.rounded-2xl){-webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%);box-shadow:inset 0 1.5px 0 #fff,inset 0 -10px 16px -12px rgba(76,29,149,.22),0 10px 22px -14px rgba(60,20,120,.55)}
+#itemList .bg-white{-webkit-backdrop-filter:none !important;backdrop-filter:none !important}
 main :is(.text-slate-500,.text-slate-400){color:#5b4a82}
 main :is(.border-slate-100,.border-slate-200){border-color:rgba(76,29,149,.14)}
 main button.bg-white:is(.rounded-xl,.rounded-lg){background:var(--glass)}
