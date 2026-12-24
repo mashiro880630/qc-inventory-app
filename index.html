@@ -1784,13 +1784,38 @@ main button.bg-slate-100,main button.bg-slate-50{background:var(--glass);border:
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    // 展開／收合的過渡動畫（高度＋淡入淡出；系統設為「減少動態效果」時不播放）
+    function getExpBody(id) {
+      const cards = document.querySelectorAll('#itemList > div[data-item-id]');
+      for (const c of cards) {
+        if (c.getAttribute('data-item-id') === id) return c.querySelector(':scope > .exp-body');
+      }
+      return null;
+    }
+    function prefersReducedMotion() {
+      return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+    function animateExpBody(body, opening, delay) {
+      if (!body || !body.animate || prefersReducedMotion()) return Promise.resolve();
+      const h = body.getBoundingClientRect().height;
+      const frames = opening
+        ? [{ height: '0px', opacity: 0, transform: 'translateY(-10px)' }, { height: h + 'px', opacity: 1, transform: 'translateY(0)' }]
+        : [{ height: h + 'px', opacity: 1, transform: 'translateY(0)' }, { height: '0px', opacity: 0, transform: 'translateY(-10px)' }];
+      body.style.overflow = 'hidden';
+      const anim = body.animate(frames, { duration: opening ? 420 : 300, delay: delay || 0, easing: 'cubic-bezier(.22,.8,.24,1)', fill: opening ? 'none' : 'forwards' });
+      return anim.finished.catch(() => {}).then(() => { if (opening) body.style.overflow = ''; });
+    }
+
     function toggleCardExpand(id) {
       if (expandedItemIds.has(id)) {
+        const body = getExpBody(id);
         expandedItemIds.delete(id);
-        renderItemList();
+        if (body) animateExpBody(body, false).then(() => renderItemList());
+        else renderItemList();
       } else {
         expandedItemIds.add(id);
         renderItemList();
+        animateExpBody(getExpBody(id), true);
         fetchItemAuditLogs(id);
       }
     }
@@ -1802,12 +1827,16 @@ main button.bg-slate-100,main button.bg-slate-50{background:var(--glass);border:
         document.getElementById('expandAllBtnText').innerText = '收合本頁';
         document.getElementById('expandAllIcon').className = 'fa-solid fa-angles-up';
         renderItemList();
+        currentPageItems.slice(0, 10).forEach((item, i) => animateExpBody(getExpBody(item.id), true, i * 45));
         currentPageItems.forEach(item => fetchItemAuditLogs(item.id));
       } else {
-        currentPageItems.forEach(item => expandedItemIds.delete(item.id));
+        const ids = currentPageItems.map(item => item.id);
         document.getElementById('expandAllBtnText').innerText = '展開本頁';
         document.getElementById('expandAllIcon').className = 'fa-solid fa-angles-down';
-        renderItemList();
+        const finish = () => { ids.forEach(id => expandedItemIds.delete(id)); renderItemList(); };
+        const bodies = ids.slice(0, 10).map(id => getExpBody(id)).filter(Boolean);
+        if (bodies.length === 0) finish();
+        else Promise.all(bodies.map(b => animateExpBody(b, false))).then(finish);
       }
     }
 
@@ -1971,7 +2000,7 @@ main button.bg-slate-100,main button.bg-slate-50{background:var(--glass);border:
         }
 
         return `
-          <div class="${cardBgClass} rounded-xl shadow-sm border ${cardOuterBorder} ${companyTheme.cardBorder} p-3 transition">
+          <div data-item-id="${escapeHtml(item.id)}" class="${cardBgClass} rounded-xl shadow-sm border ${cardOuterBorder} ${companyTheme.cardBorder} p-3 transition">
             
             <!-- 卡片頂部標頭 (收合狀態僅顯示：勾選框 + 完整品名 + 產品編號/批號/儲存地點 + 狀態膠囊) -->
             <div class="space-y-1.5">
@@ -2018,7 +2047,7 @@ main button.bg-slate-100,main button.bg-slate-50{background:var(--glass);border:
             </div>
 
             ${isExpanded ? `
-              <div class="pt-3 mt-2 border-t border-slate-200/80 space-y-3 bg-white/90 rounded-lg p-2.5">
+              <div class="exp-body pt-3 mt-2 border-t border-slate-200/80 space-y-3 bg-white/90 rounded-lg p-2.5">
                 
                 <!-- 展開後才顯示的其餘資訊標籤列（所屬公司、物料類別、有效日期、警告/盤差/鎖定狀態、管理員工具） -->
                 <div class="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-slate-200/70">
